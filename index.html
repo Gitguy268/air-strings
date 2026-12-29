@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Air strings: play strings in mid-air</title>
+<meta name="description" content="Pull strings out of the air with your hands and play them in front of your webcam. Runs in the browser, no samples, no upload.">
+<meta name="theme-color" content="#1d3761">
+<meta property="og:title" content="Air strings">
+<meta property="og:description" content="Pull strings out of the air with your hands and play them.">
+<meta property="og:image" content="https://gitguy268.github.io/air-strings/docs/screenshot.png">
+<link rel="canonical" href="https://gitguy268.github.io/air-strings/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="start">
+<canvas id="stage" tabindex="0" aria-label="Strings. Keys 1 to 9 and 0 play the first ten from left to right."></canvas>
+
+<main id="intro">
+  <h1>Air strings</h1>
+  <p>Pinch with both hands and pull a string out of the air. Flick a fingertip through it to play. Longer strings sound lower.</p>
+  <div class="choices">
+    <button id="with-camera" class="primary">Play with your hands</button>
+    <button id="without-camera">Use mouse or touch</button>
+  </div>
+  <p class="small">Your camera picture stays on this device. The first start downloads about 11 MB for hand tracking.</p>
+</main>
+
+<div id="dock">
+<p id="status" role="status"></p>
+<div id="controls" role="toolbar" aria-label="Instrument">
+  <button id="harp">Harp</button>
+  <button id="clear">Clear</button>
+  <label>Scale
+    <select id="scale">
+      <option value="hirajoshi">Hirajoshi</option>
+      <option value="major">Major</option>
+      <option value="minor">Minor</option>
+      <option value="suspended">Suspended</option>
+    </select>
+  </label>
+  <button id="record" aria-pressed="false">Record</button>
+  <button id="camera">Turn camera on</button>
+</div>
+</div>
+
+<video id="video" playsinline muted hidden></video>
+<script src="strings.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
