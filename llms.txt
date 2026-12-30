@@ -3,7 +3,8 @@
 > A browser instrument. Pinch with both hands in front of the webcam to pull a string out of the air, then flick a fingertip through it to play. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
-- Sound: Karplus-Strong synthesis through the Web Audio API, no samples.
+- Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
+- Looks: real strings, songbook, hi-fi, and the original video.
 - Notes: 24 notes from a 5-note scale. Longer strings are lower.
 - Also works with mouse, touch and number keys.
 

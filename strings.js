@@ -11,14 +11,24 @@
   const PX_PER_NOTE = 29.64;
   const REMOVE_BELOW = 60;
 
+  // Gap between thumb and index as a share of the palm. Measured on 460 photos: 0.25 sees 90% of real
+  // pinches and takes 1% of open hands for one. A held pinch reads wider when the hand turns.
   const PINCH_ON = 0.25;
-  const PINCH_OFF = 0.35;
+  const PINCH_OFF = 0.45;
+  const PINCH_WIDE = 0.8;
   const GRAB_END = 44;
   const GRAB_BODY = 26;
-  const MIN_SPEED = 200;
-  const REPLUCK_MS = 60;
+  // Speeds are for a palm of 100 px, so a hand close to the camera plays the same as one further away.
+  const PALM = 100;
+  const MIN_SPEED = 260;
+  const BOW_SPEED = 60;
+  const REPLUCK_MS = 100;
   const HAND_JUMP = 260;
   const HAND_LOST_MS = 200;
+  const HOLDING_LOST_MS = 450;
+  const AFTER_PINCH_MS = 250;
+  const MAX_DELAY_MS = 40;
+  const TIPS = [4, 8, 12, 16, 20];
 
   const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const SCALES = {
@@ -39,6 +49,7 @@
     const midi = 36 + 12 * Math.floor(index / 5) + SCALES[scale][index % 5];
     return {
       index,
+      midi,
       name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1),
       freq: 440 * 2 ** ((midi - 69) / 12),
     };
@@ -53,7 +64,7 @@
     const when = from / (from - to);
     const hit = { x: p.x + (q.x - p.x) * when, y: p.y + (q.y - p.y) * when };
     const along = project(hit, a, b);
-    return along < 0 || along > 1 ? null : { along, when };
+    return along < 0 || along > 1 ? null : { along, when, way: Math.sign(to - from) };
   }
 
   function project(p, a, b) {
@@ -64,10 +75,27 @@
 
   const pointAt = (s, u) => ({ x: s.a.x + (s.b.x - s.a.x) * u, y: s.a.y + (s.b.y - s.a.y) * u });
 
+  const away = (p, s) => dist(p, pointAt(s, clamp(project(p, s.a, s.b), 0, 1)));
+
   // How far a pulled string is stretched, as a pitch ratio: tighter is higher, as on a guitar.
   function bendRatio(s) {
     if (!s.bend) return 1;
     return clamp((dist(s.a, s.bend) + dist(s.bend, s.b)) / (dist(s.a, s.b) || 1), 1, 1.13);
+  }
+
+  // A hand turned towards or away from the camera shows a short palm but keeps its width, and the reverse.
+  const palmOf = (h) => Math.max(dist(h[0], h[9]), 1.2 * dist(h[5], h[17])) || 1;
+  const curled = (h, tip) => (tip === 4 ? dist(h[4], h[17]) < dist(h[2], h[17]) : dist(h[tip], h[0]) < dist(h[tip - 2], h[0]));
+
+  // One Euro filter (Casiez, Roussel and Vogel, 2012): steady when slow, almost no lag when fast.
+  function follow(point, to, seconds, palm) {
+    const ease = (hz) => 1 - Math.exp(-2 * Math.PI * hz * seconds);
+    const turn = ease(3);
+    point.vx += ((to.x - point.x) / seconds - point.vx) * turn;
+    point.vy += ((to.y - point.y) / seconds - point.vy) * turn;
+    const step = ease(0.7 + 3 * Math.hypot(point.vx, point.vy) / palm);
+    point.x += (to.x - point.x) * step;
+    point.y += (to.y - point.y) * step;
   }
 
   function createAir(emit = () => {}) {
@@ -76,12 +104,13 @@
     let scale = 'hirajoshi';
     let nextId = 1;
     let nextHand = 1;
+    let bowed = false;
 
     const length = (s) => dist(s.a, s.b);
     const tune = (s) => { s.note = noteFor(length(s), scale); };
 
     function add(a, b) {
-      const s = { id: nextId++, a: { ...a }, b: { ...b }, bend: null, hitAt: -Infinity, hit: null };
+      const s = { id: nextId++, a: { ...a }, b: { ...b }, bend: null, bow: null, hitAt: -Infinity, hit: null };
       tune(s);
       strings.push(s);
       return s;
@@ -93,19 +122,52 @@
       emit({ type: 'play', string: s, speed, along, delay });
     }
 
-    // One fingertip or pointer moved from p to q in dt milliseconds.
-    function path(p, q, dt, t) {
-      const speed = dist(p, q) / Math.max(dt, 1) * 1000;
+    // One fingertip or pointer moved from p to q in dt milliseconds, `delay` ms ago.
+    // `marks` remembers per string whether this fingertip has been clear of it since it last played it.
+    function path(p, q, dt, t, { palm = PALM, delay = 0, marks = null } = {}) {
+      const speed = dist(p, q) / Math.max(dt, 1) * 1000 * PALM / palm;
+      if (bowed) return bow(p, q, speed, palm, t);
+      if (marks) {
+        for (const s of strings) {
+          if (!marks.has(s)) marks.set(s, { t, clear: false, expect: 0 });
+          const mark = marks.get(s);
+          if (t - mark.t > 150) mark.expect = 0;
+          if (away(p, s) > palm * 0.1) mark.clear = true;
+        }
+      }
       if (speed < MIN_SPEED) return;
+      // The camera is late, so by now the finger has moved on along the same line.
+      const reach = 1 + delay / Math.max(dt, 1);
+      const now = { x: p.x + (q.x - p.x) * reach, y: p.y + (q.y - p.y) * reach };
       const hits = [];
       for (const s of strings) {
-        if (s.bend || t - s.hitAt < REPLUCK_MS) continue;
-        const c = crossing(p, q, s.a, s.b);
-        if (c) hits.push({ s, ...c });
+        if (s.bend) continue;
+        const c = crossing(p, now, s.a, s.b);
+        if (!c) continue;
+        const mark = marks?.get(s);
+        if (mark?.expect === c.way) {
+          // Already played ahead of the camera; this is the camera catching up.
+          if (c.when * reach <= 1) Object.assign(mark, { expect: 0, clear: false });
+          continue;
+        }
+        if (t - s.hitAt < REPLUCK_MS || (mark && !mark.clear)) continue;
+        marks?.set(s, { t, clear: false, expect: c.when * reach > 1 ? c.way : 0 });
+        hits.push({ s, ...c });
       }
       hits.sort((x, y) => x.when - y.when);
       // Strings crossed within one camera frame sound one after another, as a strum does.
-      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt / 1000);
+      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt * reach / 1000);
+    }
+
+    function bow(p, q, speed, palm, t) {
+      if (speed < BOW_SPEED) return;
+      for (const s of strings) {
+        const u = project(q, s.a, s.b);
+        const c = crossing(p, q, s.a, s.b) ?? (u > 0 && u < 1 && away(q, s) < palm * 0.3 ? { along: u } : null);
+        if (!c || s.bend) continue;
+        s.bow = { t };
+        emit({ type: 'bow', string: s, speed, along: c.along });
+      }
     }
 
     function grab(p) {
@@ -167,62 +229,109 @@
       emit({ type: 'pull', string: s });
     }
 
-    // One camera frame: a list of hands, each 21 points in MediaPipe order.
-    function track(found, t) {
-      const pairs = [];
-      found.forEach((points, i) => hands.forEach((hand) => {
-        const d = dist(points[0], hand.points[0]);
-        if (d < HAND_JUMP) pairs.push({ i, hand, d });
-      }));
-      pairs.sort((x, y) => x.d - y.d);
-      const match = new Map();
-      for (const { i, hand } of pairs) {
-        if (!match.has(i) && ![...match.values()].includes(hand)) match.set(i, hand);
+    // Which known hand is which found one: the pairing with the least total distance.
+    // Greedy pairing would swap two hands that pass each other.
+    function pair(found, t) {
+      const cost = ({ points, side }, hand) => {
+        const ahead = Math.min(t - hand.seen, 100) / 1000;
+        const wrist = hand.steady[0];
+        const d = Math.hypot(points[0].x - wrist.x - wrist.vx * ahead, points[0].y - wrist.y - wrist.vy * ahead);
+        const jump = Math.max(HAND_JUMP, 2.5 * hand.palm);
+        return Math.min(1, d / jump + (side && hand.side && side !== hand.side ? 0.4 : 0));
+      };
+      let best = { sum: Infinity, match: [] };
+      const options = [...hands, null];
+      for (const a of options) {
+        for (const b of found.length > 1 ? options : [null]) {
+          if (a && a === b) continue;
+          const costs = found.map((f, i) => ([a, b][i] ? cost(f, [a, b][i]) : 1));
+          const sum = costs.reduce((x, y) => x + y, 0);
+          if (sum < best.sum) best = { sum, match: [a, b].map((hand, i) => (costs[i] < 1 ? hand : null)) };
+        }
       }
+      return best.match;
+    }
 
-      found.forEach((points, i) => {
-        let hand = match.get(i);
-        const isNew = !hand;
-        if (isNew) {
-          hand = { id: nextHand++, points, seen: t, pinched: false, grip: null, point: mid(points[4], points[8]) };
+    // One camera frame: up to two hands, each { points: 21 in MediaPipe order, side }, seen at time t.
+    // `delay` is how many ms ago that was.
+    function track(found, t, delay = 0) {
+      const match = pair(found, t);
+      found.forEach(({ points, side }, i) => {
+        const palmNow = palmOf(points);
+        const gap = dist(points[4], points[8]) / palmNow;
+        const bent = TIPS.map((tip) => curled(points, tip));
+        let hand = match[i];
+        if (!hand) {
+          hand = {
+            id: nextHand++, side, seen: t, palm: palmNow, raw: points, points, gap, bent,
+            steady: points.map((p) => ({ x: p.x, y: p.y, vx: 0, vy: 0 })), marks: TIPS.map(() => new WeakMap()),
+            pinched: false, open: 0, quiet: 0, grip: null, point: mid(points[4], points[8]),
+          };
           hands.push(hand);
           emit({ type: 'new-hand', hand });
+          grip(hand, t);
+          return;
         }
-        const before = hand.points;
         const dt = t - hand.seen;
+        if (dt <= 0) return;
+        const before = { raw: hand.raw, gap: hand.gap, bent: hand.bent };
+        hand.palm += (palmNow - hand.palm) * 0.3;
+        hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
+        Object.assign(hand, { raw: points, seen: t, gap, bent });
         const wasPinched = hand.pinched;
-        const at = mid(points[4], points[8]);
-        hand.gap = dist(points[4], points[8]) / (dist(points[0], points[9]) || 1);
-        hand.pinched = hand.gap < (wasPinched ? PINCH_OFF : PINCH_ON);
-        // Half-way smoothing hides tracker jitter at the ends of a held string.
-        hand.point = wasPinched && hand.pinched ? mid(hand.point, at) : at;
-        hand.points = points;
-        hand.seen = t;
-
-        if (hand.pinched && !wasPinched) {
-          emit({ type: 'pinch', hand });
-          pinch(hand);
-        } else if (hand.pinched && hand.grip) {
-          drag(hand.grip, hand.point);
-        } else if (wasPinched && !hand.pinched) {
-          release(hand, t);
-        } else if (!hand.pinched && !isNew) {
-          for (const tip of [4, 8, 12, 16, 20]) path(before[tip], points[tip], dt, t);
-        }
+        grip(hand, t);
+        if (hand.pinched || wasPinched || t < hand.quiet || dt > 120) return;
+        // Thumb and index closing in to take hold of a string do not pluck it on the way.
+        const closing = gap < 0.65 && gap < before.gap - 0.05;
+        TIPS.forEach((tip, k) => {
+          if ((k < 2 && closing) || (bent[k] && before.bent[k])) return;
+          path(before.raw[tip], points[tip], dt, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
+        });
       });
 
       hands = hands.filter((hand) => {
-        if (t - hand.seen <= HAND_LOST_MS) return true;
+        if (t - hand.seen <= (hand.grip ? HOLDING_LOST_MS : HAND_LOST_MS)) return true;
         release(hand, t);
         emit({ type: 'lost-hand', hand });
         return false;
       });
+      glide(t);
+    }
+
+    // Closing needs one clear frame. Letting go needs three in a row or one that is wide open.
+    function grip(hand, t) {
+      const { steady, gap, pinched } = hand;
+      hand.open = gap > PINCH_OFF ? hand.open + 1 : 0;
+      hand.pinched = pinched ? hand.open < 3 && gap < PINCH_WIDE : gap < PINCH_ON;
+      hand.point = mid(steady[4], steady[8]);
+      if (hand.pinched && !pinched) {
+        emit({ type: 'pinch', hand });
+        pinch(hand);
+      } else if (pinched && !hand.pinched) {
+        hand.quiet = t + AFTER_PINCH_MS;
+        release(hand, t);
+      }
+    }
+
+    // Between two camera frames hands and what they hold keep moving, so 30 camera frames look like 60.
+    function glide(t) {
+      for (const hand of hands) {
+        const ahead = clamp(t - hand.seen, 0, 50) / 1000;
+        hand.points = hand.steady.map((p) => ({ x: p.x + p.vx * ahead, y: p.y + p.vy * ahead }));
+        hand.point = mid(hand.points[4], hand.points[8]);
+        if (hand.grip) drag(hand.grip, hand.point);
+      }
+      for (const s of strings) {
+        if (!s.bow || t - s.bow.t < 100) continue;
+        s.bow = null;
+        emit({ type: 'bow-end', string: s });
+      }
     }
 
     function clear() {
       strings.length = 0;
       nextId = 1;
-      for (const hand of hands) hand.grip = null;
+      for (const hand of hands) Object.assign(hand, { grip: null, marks: TIPS.map(() => new WeakMap()) });
     }
 
     function harp(width, height) {
@@ -237,9 +346,10 @@
     }
 
     return {
-      strings, add, path, grab, drag, drop, track, clear, harp, play,
+      strings, add, path, grab, drag, drop, track, glide, clear, harp, play,
       get hands() { return hands; },
       setScale(name) { scale = name; strings.forEach(tune); },
+      setBowed(on) { bowed = on; },
       forgetHands(t) { hands.forEach((h) => release(h, t)); hands = []; },
     };
   }

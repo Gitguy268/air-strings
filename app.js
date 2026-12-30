@@ -1,23 +1,72 @@
 (() => {
   'use strict';
   const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, createAir, pluck } = AirStrings;
-  const TASKS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
-  const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const { SOUNDS, recordingFor } = AirSounds;
+  // Opened by double-click, a page may not read the files next to it, so it asks the live site.
+  const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
   const BONES = [
     [0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17],
   ];
-
-  // One colour per step of the scale, the same in every octave.
-  const COLOURS = ['#ff7f9c', '#ff9d4d', '#5fe0b0', '#ffdf5a', '#a78bff'];
+  const TIPS = [4, 8, 12, 16, 20];
   const RING_MS = 4000;
 
-  const colourOf = (string) => COLOURS[string.note.index % 5];
-  const pretty = (name) => name.replace('b', '♭');
+  const flat = (name) => name.replace('b', '♭');
   const $ = (id) => document.getElementById(id);
   const stage = $('stage');
   const video = $('video');
   const g = stage.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // --- Looks ------------------------------------------------------------------
+  // `layers` paints one string from the bottom up: width, colour, opacity, sideways shift, dashes.
+  // `tones` has one colour per step of the scale, the same in every octave.
+
+  const thick = (string) => 5.4 - 4 * string.note.index / 23;
+  const LOOKS = {
+    // Wound bronze, gut and steel, with the coloured ball ends that string makers use to tell strings apart.
+    real: {
+      tones: ['#d0a23f', '#cf3f35', '#3f9d63', '#8759b3', '#d3d9db'],
+      page: '#1c4642',
+      layers(string) {
+        const w = thick(string);
+        const [dark, body, shine] = string.note.index < 8 ? ['#5f3a17', '#b97f42', '#f3cf96']
+          : string.note.index < 16 ? ['#7c6a41', '#dcc894', '#fff6d8'] : ['#4f585d', '#b9c4ca', '#ffffff'];
+        const layers = [[w + 1, '#000', 0.26, w * 0.6 + 2], [w + 1, dark, 1, 0], [w, body, 1, 0]];
+        if (string.note.index < 8) layers.push([w, dark, 0.55, 0, [1.2, 1.8]]);
+        layers.push([w * 0.3, shine, 0.9, -w * 0.2]);
+        return layers;
+      },
+      ghost: 0.28, end: 'ball', hand: 'rings', ink: '#fff', edge: 'rgba(0, 0, 0, 0.55)', font: '600 17px Anybody, system-ui, sans-serif',
+    },
+    songbook: {
+      tones: Array(5).fill('#202b57'),
+      page: '#e2e6da',
+      fade: 0.62,
+      layers: (string) => [[thick(string) * 0.75, '#202b57', 1, 0]],
+      ghost: 0.3, end: 'dot', hand: 'dots', ink: '#202b57', edge: '#e2e6da', label: (name) => name.replace(/\d/, ''), font: '24px "Goudy Bookletter 1911", Georgia, serif',
+    },
+    hifi: {
+      tones: Array(5).fill('#d5dadb'),
+      page: '#282b2d',
+      layers(string) {
+        const w = 1 + thick(string) * 0.45;
+        return [[w + 2, '#000', 0.45, 0], [w, '#d5dadb', 1, 0]];
+      },
+      ghost: 0.35, end: 'post', hand: 'rings', ink: '#f4f5f1', edge: 'rgba(0, 0, 0, 0.7)', font: '500 15px Anybody, system-ui, sans-serif',
+    },
+    // The look of the video that started this.
+    video: {
+      tones: ['#ff7f9c', '#ff9d4d', '#5fe0b0', '#ffdf5a', '#a78bff'],
+      page: '#234272',
+      layers(string, loud) {
+        const colour = colourOf(string);
+        return [[16, '#000', 0.25, 0], [22, colour, 0.16 + 0.2 * loud, 0], [9 + 4 * loud, colour, 0.85, 0], [2.5 + 2 * loud, '#fff', 1, 0]];
+      },
+      ghost: 0.5, end: 'circle', hand: 'bones', sparks: true, log: true, ink: '#fff', edge: 'rgba(0, 0, 0, 0.55)', font: '700 17px system-ui, sans-serif',
+    },
+  };
+  let look = LOOKS.real;
+  const colourOf = (string) => look.tones[string.note.index % 5];
 
   let width = LONG_EDGE;
   let height = 720;
@@ -29,6 +78,7 @@
 
   let audio = null;
   const voices = new Map(); // string → the note it is sounding
+  let recordings = null; // Map of MIDI note → { buffer, from }, or null for the string the page makes itself
 
   function wakeAudio() {
     if (audio) {
@@ -49,8 +99,11 @@
     const limiter = new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 6, attack: 0.002, release: 0.2 });
     body.connect(limiter);
     body.connect(room).connect(wet).connect(limiter);
-    limiter.connect(ctx.destination);
-    audio = { ctx, input, limiter };
+    // The limiter lets the first milliseconds of a big strum through, so leave room above it.
+    const out = new GainNode(ctx, { gain: 0.72 });
+    limiter.connect(out).connect(ctx.destination);
+    audio = { ctx, input, out };
+    loadSound();
   }
 
   function roomEcho(ctx) {
@@ -69,23 +122,99 @@
     return buffer;
   }
 
-  function sound(string, speed, along, delay) {
-    if (!audio || audio.ctx.state !== 'running') return;
+  async function loadSound() {
+    const id = $('sound').value;
+    const { notes, bowed, name } = SOUNDS[id];
+    recordings = null;
+    air.setBowed(false);
+    silence();
+    if ($('status').textContent.includes('air string')) tell('');
+    if (!notes || !audio) return;
+    tell(`Loading ${name.toLowerCase()}…`);
+    try {
+      const loaded = await Promise.all(notes.map(async (note) => {
+        const answer = await fetch(`${FILES}sounds/${id}/${note}.m4a`);
+        if (!answer.ok) throw new Error(`${answer.status} for ${id} ${note}`);
+        const buffer = await audio.ctx.decodeAudioData(await answer.arrayBuffer());
+        // Skip the encoder's silence and the finger touching the string. A bow also needs time to speak.
+        const data = buffer.getChannelData(0);
+        const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        const first = data.findIndex((v) => Math.abs(v) > peak * (bowed ? 0.25 : 0.1));
+        return [note, { buffer, from: Math.max(0, first / buffer.sampleRate - 0.003) }];
+      }));
+      if ($('sound').value !== id) return;
+      recordings = new Map(loaded);
+      air.setBowed(Boolean(bowed));
+      if (bowed) tell('Move a finger slowly through a string and back to bow it.', true);
+      else if ($('status').textContent.startsWith('Loading')) tell('');
+    } catch (error) {
+      console.error(error);
+      if ($('sound').value === id) tell(`${name} did not load, so you hear the air string. Check your connection and pick it again.`);
+    }
+  }
+
+  // Plucks of the air string, kept so that a repeated note costs nothing.
+  const plucked = new Map();
+  function pluckedBuffer(note, force, along) {
+    const { ctx } = audio;
+    const [f, u] = [Math.round(force * 4) / 4, Math.round(Math.min(along, 1 - along) * 8) / 8];
+    const key = `${note.midi} ${f} ${u}`;
+    if (!plucked.has(key)) {
+      const { samples, rate } = pluck(note.freq, f, u, ctx.sampleRate);
+      const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      if (plucked.size >= 40) plucked.delete(plucked.keys().next().value);
+      plucked.set(key, { buffer, rate, from: 0 });
+    }
+    return plucked.get(key);
+  }
+
+  function startVoice(string, { buffer, rate, from }, level, along, start, cutoff) {
     const { ctx, input } = audio;
-    const force = Math.min(1, Math.max(0, (speed - 200) / 4000)) ** 0.6;
-    const { samples, rate } = pluck(string.note.freq, force, along, ctx.sampleRate);
-    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-    buffer.copyToChannel(samples, 0);
-    const start = ctx.currentTime + delay;
     const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * bendRatio(string) });
-    const gain = new GainNode(ctx, { gain: 0.12 + 0.88 * force });
-    const pan = new StereoPannerNode(ctx, { pan: (pointAt(string, along).x / width - 0.5) * 1.2 });
-    source.connect(gain).connect(pan).connect(input);
-    source.start(start);
+    const gain = new GainNode(ctx, { gain: level });
+    const pan = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, (pointAt(string, along).x / width - 0.5) * 1.2)) });
+    const tone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: Math.min(cutoff, ctx.sampleRate * 0.49), Q: 0.3 });
+    source.connect(tone).connect(gain).connect(pan).connect(input);
+    source.start(start, from);
     hush(string, start);
     const voice = { source, gain, rate, freq: string.note.freq, pitch: bendRatio(string) };
     voices.set(string, voice);
     source.onended = () => { if (voices.get(string) === voice) voices.delete(string); };
+    return voice;
+  }
+
+  function recorded(note) {
+    const { note: from, rate } = recordingFor([...recordings.keys()], note.midi);
+    return { ...recordings.get(from), rate };
+  }
+
+  function sound(string, speed, along, delay) {
+    if (!audio || audio.ctx.state !== 'running') return;
+    const force = Math.min(1, Math.max(0, (speed - 200) / 4000)) ** 0.6;
+    const what = recordings ? recorded(string.note) : pluckedBuffer(string.note, force, along);
+    // A soft touch has fewer overtones. The page's own string already has that built in.
+    const cutoff = recordings ? Math.max(string.note.freq * 3, 1000 * 2 ** (force * 5)) : Infinity;
+    // Recordings are fuller than the page's own string, and fifteen at once must not distort.
+    startVoice(string, what, (0.12 + 0.88 * force) * (recordings ? 0.65 : 1), along, audio.ctx.currentTime + delay, cutoff);
+  }
+
+  function bow(string, speed, along) {
+    if (!audio || audio.ctx.state !== 'running' || !recordings) return;
+    const now = audio.ctx.currentTime;
+    const force = Math.min(1, speed / 1800) ** 0.5;
+    let voice = voices.get(string);
+    if (!voice) voice = startVoice(string, recorded(string.note), 0, along, now, 12000);
+    voice.gain.gain.cancelScheduledValues(now);
+    voice.gain.gain.setTargetAtTime(0.15 + 0.75 * force, now, 0.07);
+  }
+
+  function endBow(string) {
+    const voice = voices.get(string);
+    if (!voice) return;
+    voices.delete(string);
+    voice.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.22);
+    voice.source.stop(audio.ctx.currentTime + 1.4);
   }
 
   function hush(string, at = audio?.ctx.currentTime) {
@@ -117,16 +246,25 @@
   function onEvent(e) {
     switch (e.type) {
       case 'play':
+        understood();
         sound(e.string, e.speed, e.along, e.delay);
         spark(e.string, e.speed, e.along);
-        say(`flick ${Math.round(e.speed)} px/s`, `play ${pretty(e.string.note.name)}`, colourOf(e.string));
+        say(`flick ${Math.round(e.speed)} px/s`, `play ${flat(e.string.note.name)}`, colourOf(e.string));
+        break;
+      case 'bow':
+        bow(e.string, e.speed, e.along);
+        if (!e.string.hit || performance.now() - e.string.hit.t > 250) e.string.hit = { t: performance.now(), speed: 900, along: e.along };
+        break;
+      case 'bow-end':
+        understood();
+        endBow(e.string);
         break;
       case 'pull':
         say('both hands pinch', 'pull a string', '#ff8a73');
         break;
       case 'let-go':
-        say(`let go, ${Math.round(e.length)} px`, `string ${e.string.id} is ${pretty(e.string.note.name)}`, colourOf(e.string));
-        if (mode !== 'start') tell('');
+        say(`let go, ${Math.round(e.length)} px`, `string ${e.string.id} is ${flat(e.string.note.name)}`, colourOf(e.string));
+        understood();
         break;
       case 'remove':
         hush(e.string);
@@ -147,30 +285,25 @@
   // --- Camera and hand tracking ---------------------------------------------
 
   let mode = 'start';
-  let landmarker = null;
+  let tracker = null;
   let stream = null;
   let cameraWanted = false;
-  let lastFrame = -1;
   let lastTip = 0;
-  const speed = { fps: 0, ms: 0, at: 0 };
+  let awake = null;
+  const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '' };
 
-  function tell(text) { $('status').textContent = text; }
+  // A hint goes away once you play; anything else stays until there is something newer to say.
+  let hinting = false;
+  function tell(text, hint = false) {
+    $('status').textContent = text;
+    hinting = hint;
+  }
+  function understood() { if (hinting) tell(''); }
 
   function setMode(next) {
     mode = next;
     document.body.dataset.mode = next;
-    $('camera').textContent = next === 'camera' ? 'Turn camera off' : 'Turn camera on';
-  }
-
-  async function loadTracker() {
-    const { FilesetResolver, HandLandmarker } = await import(`${TASKS}/vision_bundle.mjs`);
-    const files = await FilesetResolver.forVisionTasks(`${TASKS}/wasm`);
-    const options = (delegate) => ({ baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'VIDEO', numHands: 2 });
-    try {
-      return await HandLandmarker.createFromOptions(files, options('GPU'));
-    } catch {
-      return HandLandmarker.createFromOptions(files, options('CPU'));
-    }
+    $('camera').ariaPressed = String(next === 'camera');
   }
 
   const cameraProblem = {
@@ -189,6 +322,9 @@
     stream.getVideoTracks()[0].onended = () => { stopCamera(); tell('The camera was disconnected.'); };
     video.srcObject = stream;
     await video.play();
+    // Nobody touches the screen while playing in the air, so a phone would switch it off.
+    awake = await navigator.wakeLock?.request('screen').catch(() => null);
+    watchCamera(stream);
   }
 
   async function startCamera() {
@@ -201,7 +337,7 @@
       await openCamera();
       tell('Loading hand tracking…');
       try {
-        landmarker ??= await loadTracker();
+        tracker ??= await AirTracker.createTracker();
       } catch (error) {
         console.error(error);
         stopCamera();
@@ -211,7 +347,7 @@
       if (!cameraWanted) return;
       air.clear();
       setMode('camera');
-      tell('Pinch thumb and index finger on both hands, then pull them apart.');
+      tell('Pinch thumb and index finger on both hands, then pull them apart.', true);
     } catch (error) {
       stopCamera();
       tell(cameraProblem[error.name] ?? 'The camera did not start. Open this page over https or localhost, then try again.');
@@ -224,6 +360,8 @@
     stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     stream = null;
     video.srcObject = null;
+    awake?.release().catch(() => {});
+    awake = null;
     air.forgetHands(performance.now());
   }
 
@@ -241,17 +379,62 @@
     return { x: (width - w) / 2, y: (height - h) / 2, w, h };
   }
 
-  function followHands(now) {
-    if (mode !== 'camera' || !stream || video.readyState < 2 || video.currentTime === lastFrame) return;
-    lastFrame = video.currentTime;
-    const began = performance.now();
-    const { landmarks } = landmarker.detectForVideo(video, began);
-    speed.ms += (performance.now() - began - speed.ms) * 0.1;
+  // One picture is with the tracker at a time. When it comes back, the newest one goes next.
+  function watchCamera(mine) {
+    let busy = false;
+    let waiting = null;
+    const tick = video.requestVideoFrameCallback
+      ? (f) => video.requestVideoFrameCallback(f)
+      : (f) => { let last = video.currentTime; requestAnimationFrame(function wait(now) { if (stream !== mine) return; if (video.currentTime === last) requestAnimationFrame(wait); else f(now, {}); }); };
+    const next = (now, info) => {
+      if (stream !== mine) return;
+      tick(next);
+      if (mode !== 'camera' || document.hidden) return;
+      waiting = { seen: performance.now(), taken: info.captureTime };
+      if (!busy) follow();
+    };
+    async function follow() {
+      busy = true;
+      try {
+        while (waiting && stream === mine) {
+          const { seen, taken } = waiting;
+          waiting = null;
+          const picture = await shrink();
+          const { hands, ms, delegate } = await tracker.detect(picture);
+          if (stream !== mine) return;
+          followHands(hands, seen, taken > seen - 200 && taken < seen ? taken : seen);
+          speed.ms += (ms - speed.ms) * 0.1;
+          speed.delegate = delegate;
+        }
+      } catch (error) {
+        console.error(error);
+        tracker = null;
+        stopCamera();
+        tell('Hand tracking stopped. Turn the camera on to try again.');
+      } finally {
+        busy = false;
+      }
+    }
+    tick(next);
+  }
+
+  // The tracker looks at 224 px around each hand, so 640 px across finds fingertips within 1 px of the full picture.
+  function shrink() {
+    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    const size = { resizeWidth: Math.round(video.videoWidth * scale), resizeHeight: Math.round(video.videoHeight * scale) };
+    return createImageBitmap(video, size).catch(() => createImageBitmap(video));
+  }
+
+  function followHands(found, seen, taken) {
+    const now = performance.now();
     if (speed.at) speed.fps += (1000 / (now - speed.at || 1) - speed.fps) * 0.1;
     speed.at = now;
+    speed.delay += (now - taken - speed.delay) * 0.1;
 
     const box = cover();
-    air.track(landmarks.map((hand) => hand.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h }))), now);
+    air.track(found.map(({ points, side }) => ({
+      side, points: points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h })),
+    })), seen, now - taken);
     const pointing = air.hands.find((h) => !h.pinched);
     if (pointing && now - lastTip > 700) {
       lastTip = now;
@@ -268,7 +451,7 @@
   stage.addEventListener('pointerdown', (e) => {
     wakeAudio();
     const p = spot(e);
-    const pointer = { p, t: e.timeStamp, grip: air.grab(p), down: p };
+    const pointer = { p, t: e.timeStamp, grip: air.grab(p), down: p, marks: new WeakMap() };
     // A second finger pulls a string from the first, as two pinching hands do.
     const other = [...pointers.values()].find((o) => o.down && !o.grip);
     if (!pointer.grip && other) {
@@ -284,7 +467,7 @@
     const p = spot(e);
     const pointer = pointers.get(e.pointerId);
     if (!pointer) {
-      pointers.set(e.pointerId, { p, t: e.timeStamp, grip: null, down: null });
+      pointers.set(e.pointerId, { p, t: e.timeStamp, grip: null, down: null, marks: new WeakMap() });
       return;
     }
     if (pointer.grip) {
@@ -294,7 +477,7 @@
         pointer.grip = { string: air.add(pointer.down, p), part: 'b' };
       }
     } else {
-      air.path(pointer.p, p, e.timeStamp - pointer.t, performance.now());
+      air.path(pointer.p, p, e.timeStamp - pointer.t, performance.now(), { marks: pointer.marks });
     }
     pointer.p = p;
     pointer.t = e.timeStamp;
@@ -319,120 +502,143 @@
 
   // --- Drawing ----------------------------------------------------------------
 
+  let density = Math.min(devicePixelRatio, 2);
+
   function resize() {
     ratio = Math.max(innerWidth, innerHeight) / LONG_EDGE;
     width = innerWidth / ratio;
     height = innerHeight / ratio;
-    const density = Math.min(devicePixelRatio, 2);
     stage.width = innerWidth * density;
     stage.height = innerHeight * density;
-    if (mode === 'start') air.harp(width, height);
+    if (mode === 'start') fillHarp();
   }
 
+  // The strip along the bottom that belongs to the buttons.
+  const barHeight = () => $('controls').offsetHeight / ratio;
+  function fillHarp() { air.harp(width, height - barHeight()); }
+
+  // The page behind the canvas shows the camera or a plain colour. A recording needs them in the canvas itself.
   function drawBackground() {
-    if (mode === 'camera' && video.videoWidth) {
-      const { x, y, w, h } = cover();
-      g.save();
-      g.translate(width, 0);
-      g.scale(-1, 1);
-      g.drawImage(video, x, y, w, h);
-      g.restore();
-      return;
-    }
-    const sky = g.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#10244a');
-    sky.addColorStop(1, '#40689a');
-    g.fillStyle = sky;
+    g.fillStyle = look.page;
+    if (mode !== 'camera' || !video.videoWidth) return g.fillRect(0, 0, width, height);
+    const { x, y, w, h } = cover();
+    g.save();
+    g.translate(width, 0);
+    g.scale(-1, 1);
+    g.drawImage(video, x, y, w, h);
+    g.restore();
+    if (!look.fade) return;
+    g.save();
+    g.globalCompositeOperation = 'saturation';
+    g.fillStyle = '#888';
     g.fillRect(0, 0, width, height);
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = look.fade;
+    g.fillStyle = look.page;
+    g.fillRect(0, 0, width, height);
+    g.restore();
   }
 
   // A plucked string is a sum of standing waves, each fading faster than the one below it.
-  function trace(string, age, steps) {
+  const STEPS = 32;
+  const WAVES = Array.from({ length: 6 }, (_, n) => Array.from({ length: STEPS + 1 }, (_, i) => Math.sin((n + 1) * Math.PI * i / STEPS)));
+
+  function shapeOf(string, age) {
     const { hit, a, b, bend } = string;
-    g.beginPath();
-    if (age > RING_MS || bend) {
-      g.moveTo(a.x, a.y);
-      if (bend) g.lineTo(bend.x, bend.y);
-      g.lineTo(b.x, b.y);
-      return;
+    const path = new Path2D();
+    path.moveTo(a.x, a.y);
+    if (age > RING_MS || bend || calm.matches) {
+      if (bend) path.lineTo(bend.x, bend.y);
+      path.lineTo(b.x, b.y);
+      return path;
     }
     const long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-    const nx = -(b.y - a.y) / long;
-    const ny = (b.x - a.x) / long;
-    const size = calm.matches ? 0 : Math.min(34, long * 0.1) * Math.min(1, 0.25 + hit.speed / 3500);
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
+    const size = Math.min(34, long * 0.1) * Math.min(1, 0.25 + hit.speed / 3500);
+    const share = WAVES.map((_, k) => Math.sin((k + 1) * Math.PI * hit.along) / (k + 1) ** 2 * Math.cos(age * 0.06 * (k + 1)) * Math.exp(-age * (k + 1) / 1100));
+    for (let i = 1; i <= STEPS; i++) {
       let y = 0;
-      for (let n = 1; n <= 6; n++) {
-        y += Math.sin(n * Math.PI * u) * Math.sin(n * Math.PI * hit.along) / (n * n)
-          * Math.cos(age * 0.06 * n) * Math.exp(-age * n / 1100);
-      }
-      const p = pointAt(string, u);
-      g.lineTo(p.x + nx * y * size, p.y + ny * y * size);
+      for (let k = 0; k < 6; k++) y += WAVES[k][i] * share[k];
+      const u = i / STEPS;
+      path.lineTo(a.x + (b.x - a.x) * u - (b.y - a.y) / long * y * size, a.y + (b.y - a.y) * u + (b.x - a.x) / long * y * size);
     }
+    return path;
   }
 
   function drawString(string, now) {
     const { a, b, hit } = string;
     const age = hit ? now - hit.t : Infinity;
-    const colour = colourOf(string);
     const loud = Math.exp(-age / 700);
+    const long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    // Sideways, always to the lower right, so that all shadows fall the same way.
+    const turn = b.y - a.y < 0 || (b.y === a.y && b.x > a.x) ? -1 : 1;
+    const side = { x: (b.y - a.y) / long * turn, y: -(b.x - a.x) / long * turn };
 
-    g.lineJoin = g.lineCap = 'round';
-    // A dark bed keeps the string readable in front of a bright window.
-    trace(string, age, 40);
-    g.strokeStyle = 'rgba(0, 0, 0, 0.28)';
-    g.lineWidth = 16;
-    g.stroke();
-    g.strokeStyle = colour;
-    g.globalCompositeOperation = 'lighter';
-    for (const [w, alpha] of [[46, 0.025], [38, 0.03], [31, 0.04], [24, 0.05], [18, 0.07]]) {
-      g.globalAlpha = alpha * (1 + 2 * loud);
-      g.lineWidth = w * (1 + 0.5 * loud);
-      g.stroke();
-    }
-    g.globalCompositeOperation = 'source-over';
-    // Earlier and later moments of the same swing read as motion blur.
-    if (age < RING_MS && !string.bend) {
+    g.lineJoin = 'round';
+    g.lineCap = 'butt';
+    const shape = shapeOf(string, age);
+    // Moments just before and after this one: to the eye a ringing string is a blur, not a line.
+    if (age < RING_MS && !string.bend && !calm.matches) {
+      g.strokeStyle = colourOf(string);
       g.lineWidth = 1.4;
-      for (const shift of [-52, -34, -17, 17, 34, 52]) {
-        g.globalAlpha = 0.7 * Math.exp(-age / 1000);
-        trace(string, Math.max(0, age + shift), 32);
-        g.stroke();
-      }
-      trace(string, age, 40);
+      g.globalAlpha = look.ghost * 2 * Math.exp(-age / 1000);
+      for (const shift of [-34, 17, 40]) g.stroke(shapeOf(string, Math.max(0, age + shift)));
     }
-    g.globalAlpha = 0.85;
-    g.lineWidth = 9 + 4 * loud;
-    g.stroke();
+    for (const [w, colour, alpha, shift, dashes] of look.layers(string, loud)) {
+      g.globalAlpha = alpha;
+      g.strokeStyle = colour;
+      g.lineWidth = w;
+      g.setLineDash(dashes ?? []);
+      g.translate(side.x * shift, side.y * shift);
+      g.stroke(shape);
+      g.translate(-side.x * shift, -side.y * shift);
+    }
+    g.setLineDash([]);
     g.globalAlpha = 1;
-    g.strokeStyle = '#fff';
-    g.lineWidth = 2.5 + 2 * loud;
-    g.stroke();
+    drawEnd(a, string);
+    drawEnd(b, string);
 
-    g.lineWidth = 2;
-    for (const end of [a, b]) {
-      g.beginPath();
-      g.arc(end.x, end.y, 6, 0, 7);
-      g.stroke();
-    }
-
-    const long = Math.hypot(b.x - a.x, b.y - a.y);
-    const label = long < REMOVE_BELOW ? 'remove' : pretty(string.note.name);
+    const label = long < REMOVE_BELOW ? 'remove' : look.label?.(string.note.name) ?? flat(string.note.name);
     const top = a.y < b.y ? a : b;
-    g.font = `700 ${16 + 5 * loud}px system-ui, sans-serif`;
+    g.font = look.font;
     g.textAlign = 'center';
     g.lineWidth = 4;
-    g.strokeStyle = 'rgba(0, 0, 0, 0.55)';
-    g.strokeText(label, top.x, top.y - 13);
-    g.fillStyle = '#fff';
-    g.fillText(label, top.x, top.y - 13);
+    g.strokeStyle = look.edge;
+    g.strokeText(label, top.x, top.y - 14);
+    g.fillStyle = look.ink;
+    g.fillText(label, top.x, top.y - 14);
+  }
+
+  function drawEnd({ x, y }, string) {
+    const disc = (r, colour) => {
+      g.fillStyle = colour;
+      g.beginPath();
+      g.arc(x, y, r, 0, 7);
+      g.fill();
+    };
+    if (look.end === 'ball') {
+      disc(8, 'rgba(0, 0, 0, 0.35)');
+      disc(6.5, colourOf(string));
+      disc(2.4, '#1a1a1a');
+    } else if (look.end === 'dot') {
+      disc(4.5, look.ink);
+    } else if (look.end === 'post') {
+      disc(7.5, '#15171a');
+      disc(6, '#8d9497');
+      g.fillStyle = '#2b2e30';
+      g.fillRect(x - 5, y - 0.9, 10, 1.8);
+    } else {
+      g.strokeStyle = '#fff';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(x, y, 6, 0, 7);
+      g.stroke();
+    }
   }
 
   // Sparks fly off where the string was hit, along the way the string swings.
   let sparks = [];
   function spark(string, speed, along) {
-    if (calm.matches) return;
+    if (calm.matches || !look.sparks) return;
     const from = pointAt(string, along);
     const angle = Math.atan2(string.b.y - string.a.y, string.b.x - string.a.x) + Math.PI / 2;
     const count = 8 + Math.min(26, speed / 130);
@@ -465,26 +671,50 @@
   }
 
   function drawHand(hand) {
+    if (look.hand === 'bones') drawBones(hand);
+    const circle = (p, r) => {
+      g.beginPath();
+      g.arc(p.x, p.y, r, 0, 7);
+    };
+    if (look.hand !== 'bones') {
+      for (const tip of hand.pinched ? TIPS.slice(2) : TIPS) {
+        circle(hand.points[tip], look.hand === 'dots' ? 5 : 7);
+        g.globalAlpha = tip === 8 ? 1 : 0.6;
+        if (look.hand === 'dots') {
+          g.fillStyle = look.ink;
+          g.fill();
+          continue;
+        }
+        g.lineWidth = 4;
+        g.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+        g.stroke();
+        g.lineWidth = 2;
+        g.strokeStyle = look.ink;
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+    if (!hand.pinched) return;
+    circle(hand.point, 14);
+    g.lineWidth = 3;
+    g.strokeStyle = look.ink;
+    g.stroke();
+  }
+
+  function drawBones(hand) {
     g.strokeStyle = '#ff3b1f';
     g.lineWidth = 3;
     g.lineJoin = 'round';
-    for (const chain of BONES) {
-      g.beginPath();
-      for (const i of chain) g.lineTo(hand.points[i].x, hand.points[i].y);
-      g.stroke();
-    }
+    g.beginPath();
+    for (const chain of BONES) chain.forEach((i, k) => g[k ? 'lineTo' : 'moveTo'](hand.points[i].x, hand.points[i].y));
+    g.stroke();
     g.fillStyle = '#8df23c';
+    g.beginPath();
     for (const p of hand.points) {
-      g.beginPath();
+      g.moveTo(p.x, p.y);
       g.arc(p.x, p.y, 5, 0, 7);
-      g.fill();
     }
-    if (hand.pinched) {
-      g.strokeStyle = '#fff';
-      g.beginPath();
-      g.arc(hand.point.x, hand.point.y, 17, 0, 7);
-      g.stroke();
-    }
+    g.fill();
   }
 
   function drawPanel() {
@@ -493,7 +723,7 @@
     const rows = narrow ? log.slice(-4) : log;
     const h = 62 + (narrow ? 4 : 9) * 18;
     const x = width - w - (narrow ? 12 : 0);
-    const y = narrow ? 12 : height - h;
+    const y = narrow ? 12 : height - barHeight() - h;
     const row = (left, right, colour, at) => {
       g.fillStyle = colour;
       g.textAlign = 'left';
@@ -509,43 +739,76 @@
     rows.forEach((r, i) => row(`> ${r.left}`, `→ ${r.right}`, r.colour, y + 64 + i * 18));
   }
 
+  let recorder = null;
   let drawnAt = performance.now();
   function draw(now) {
-    const density = stage.width / width;
-    g.setTransform(density, 0, 0, density, 0, 0);
-    drawBackground();
+    g.setTransform(density * ratio, 0, 0, density * ratio, 0, 0);
+    if (recorder) drawBackground();
+    else g.clearRect(0, 0, width, height);
     for (const string of air.strings) drawString(string, now);
     for (const hand of air.hands) drawHand(hand);
-    drawSparks(Math.min(50, now - drawnAt));
+    if (sparks.length) drawSparks(Math.min(50, now - drawnAt));
+    if (mode === 'camera' && look.log) drawPanel();
+  }
+
+  // Fewer pixels when a phone cannot keep up. If that does not help, something else is
+  // slow (or the phone saves power at 30 fps), and the sharp picture comes back.
+  const pace = { frames: 0, late: 0, fps: 60, since: performance.now(), steps: [1.5, 1].filter((d) => d < density), full: density, before: 0 };
+  function keepPace(now) {
+    const took = now - drawnAt;
     drawnAt = now;
-    if (mode === 'camera') drawPanel();
+    if (took > 250) return Object.assign(pace, { frames: 0, late: 0, since: now }); // the tab was away
+    pace.frames++;
+    if (took > 21) pace.late++;
+    if (pace.frames < 90) return;
+    pace.fps = pace.frames / (now - pace.since) * 1000;
+    const share = pace.late / pace.frames;
+    Object.assign(pace, { frames: 0, late: 0, since: now });
+    if (meter) showMeter(share);
+    if (share < 0.08 || recorder || !pace.steps) return;
+    const next = pace.steps.shift();
+    if (!next) pace.steps = null;
+    density = next ?? (share > pace.before * 0.7 ? pace.full : density);
+    pace.before ||= share;
+    resize();
+  }
+
+  // Open the page with ?fps to see how a phone copes.
+  const meter = new URLSearchParams(location.search).has('fps');
+  $('meter').hidden = !meter;
+  function showMeter(late) {
+    const camera = stream?.getVideoTracks()[0].getSettings();
+    $('meter').textContent = [
+      `drawing ${Math.round(pace.fps)} fps, ${Math.round(late * 100)}% late, sharpness ${density}`,
+      camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate)} fps`,
+      camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind`,
+    ].filter(Boolean).join('\n');
   }
 
   function frame() {
     const now = performance.now();
-    followHands(now);
+    air.glide(now);
     if (audio) slide();
     draw(now);
+    keepPace(now);
     requestAnimationFrame(frame);
   }
 
   // --- Recording ---------------------------------------------------------------
-
-  let recorder = null;
 
   function record() {
     if (recorder) return recorder.stop();
     wakeAudio();
     const picture = stage.captureStream(30);
     const ears = audio.ctx.createMediaStreamDestination();
-    audio.limiter.connect(ears);
+    audio.out.connect(ears);
     const type = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
     const parts = [];
     recorder = new MediaRecorder(new MediaStream([...picture.getTracks(), ...ears.stream.getTracks()]), { mimeType: type, videoBitsPerSecond: 8e6 });
     recorder.ondataavailable = (e) => parts.push(e.data);
     recorder.onstop = () => {
       picture.getTracks().forEach((t) => t.stop());
-      audio.limiter.disconnect(ears);
+      audio.out.disconnect(ears);
       recorder = null;
       $('record').textContent = 'Record';
       $('record').ariaPressed = 'false';
@@ -573,16 +836,54 @@
     setMode('touch');
     tell(matchMedia('(pointer: coarse)').matches
       ? 'Swipe across the strings. Put down two fingers to pull a new one.'
-      : 'Move across the strings to play. Drag to pull a new one.');
+      : 'Move across the strings to play. Drag to pull a new one.', true);
   };
   $('camera').onclick = () => {
     wakeAudio();
     if (mode === 'camera') { stopCamera(); tell(''); } else startCamera();
   };
-  $('harp').onclick = () => { silence(); air.harp(width, height); };
+  $('harp').onclick = () => { silence(); understood(); fillHarp(); };
   $('clear').onclick = () => { silence(); air.clear(); };
   $('record').onclick = record;
-  $('scale').onchange = (e) => air.setScale(e.target.value);
+  $('more').onclick = () => { $('more').ariaExpanded = String($('more').ariaExpanded !== 'true'); };
+
+  for (const [id, { name, group }] of Object.entries(SOUNDS)) {
+    let list = $('sound').querySelector(`[label="${group}"]`);
+    if (!list) $('sound').append(list = Object.assign(document.createElement('optgroup'), { label: group }));
+    list.append(new Option(name, id));
+  }
+
+  // Private windows and some file:// pages refuse storage; then choices last until the page closes.
+  const keep = (key, value) => { try { localStorage.setItem(`air-strings ${key}`, value); } catch { /* not kept */ } };
+  const kept = (key) => { try { return localStorage.getItem(`air-strings ${key}`); } catch { return null; } };
+
+  const choices = {
+    sound() {
+      const list = $('sound');
+      $('knob').style.setProperty('--turn', `${list.selectedIndex / (list.length - 1) * 270 - 135}deg`);
+      loadSound();
+    },
+    scale() { air.setScale($('scale').value); },
+    look() {
+      look = LOOKS[$('look').value];
+      document.body.dataset.look = $('look').value;
+      document.querySelector('meta[name=theme-color]').content = look.page;
+      sparks = [];
+    },
+  };
+  for (const [key, use] of Object.entries(choices)) {
+    const list = $(key);
+    const before = kept(key);
+    if ([...list.options].some((o) => o.value === before)) list.value = before;
+    list.onchange = () => { keep(key, list.value); use(); };
+    use();
+  }
+  $('knob').onclick = () => {
+    const list = $('sound');
+    wakeAudio();
+    list.selectedIndex = (list.selectedIndex + 1) % list.length;
+    list.onchange();
+  };
 
   document.addEventListener('visibilitychange', async () => {
     if (mode !== 'camera') return;
