@@ -3,33 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createAir } = require(process.env.AIR_STRINGS ?? '../strings.js');
+const { hand, seeded } = require('./hand.js');
 
 const FRAME = 1000 / 30;
 const DELAY = 35;
-
-function seeded(seed) {
-  return () => ((seed = Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5 | 0) >>> 0) / 2 ** 32;
-}
-
-// An upright hand. x, y is the index fingertip. Trembling is what MediaPipe shows on a real clip, 1.5% of the palm.
-function hand(random, { x, y, palm = 100, gap = 1, curl = [], side = 'Right', noise = 0.015, narrow = 1 }) {
-  const flat = {
-    0: [0, 0], 1: [-0.35, -0.2], 2: [-0.55, -0.45], 3: [-0.6, -0.7],
-    5: [-0.28, -0.95], 9: [0, -1], 13: [0.22, -0.93], 17: [0.42, -0.8],
-  };
-  [[5, 0.92], [9, 1], [13, 0.92], [17, 0.75]].forEach(([base, long], f) => {
-    const [bx, by] = flat[base];
-    const bent = curl.includes(base + 3);
-    [0.45, 0.7, 0.9].forEach((u, k) => { flat[base + 1 + k] = [bx, by + (bent ? [-0.3, 0.05, 0.35][k] : -u * long)]; });
-  });
-  flat[4] = curl.includes(4) ? [-0.1, -0.75] : [flat[8][0] - gap, flat[8][1]];
-  const shake = () => (random() + random() + random() - 1.5) * 2 * noise * palm;
-  const [ox, oy] = flat[8];
-  const points = Array.from({ length: 21 }, (_, i) => ({
-    x: x + (flat[i][0] - ox) * palm * narrow + shake(), y: y + (flat[i][1] - oy) * palm + shake(),
-  }));
-  return { points, side };
-}
 
 function stage(seed) {
   const log = [];

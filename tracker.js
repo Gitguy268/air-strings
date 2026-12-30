@@ -3,13 +3,18 @@
   'use strict';
 
   const TASKS = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0';
-  const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const MODELS = 'https://storage.googleapis.com/mediapipe-models';
+  const HANDS = `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`;
+  const PERSON = `${MODELS}/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite`;
 
   // Copied into the worker as text, so it can use nothing from outside itself.
-  function engine(TASKS, MODEL) {
+  function engine(TASKS, HANDS, PERSON) {
     const SLOW_MS = 40;
     const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
     let make = null;
+    let makeSegmenter = null;
+    let segmenter = null; // null, 'loading' or the segmenter; only made when a mode asks for the person
+    let small = null;
     let used = null; // { delegate, landmarker, times }
     let rival = null;
     let tried = false;
@@ -18,20 +23,26 @@
     let clock = 0;
 
     async function load() {
-      const { FilesetResolver, HandLandmarker } = await import(`${TASKS}/vision_bundle.mjs`);
+      const { FilesetResolver, HandLandmarker, ImageSegmenter } = await import(`${TASKS}/vision_bundle.mjs`);
       const files = await FilesetResolver.forVisionTasks(`${TASKS}/wasm`);
       make = async (delegate) => ({
         delegate,
         times: [],
         found: 0,
         landmarker: await HandLandmarker.createFromOptions(files, {
-          baseOptions: { modelAssetPath: MODEL, delegate },
+          baseOptions: { modelAssetPath: HANDS, delegate },
           runningMode: 'VIDEO',
           numHands: 2,
           // Low: a blurred hand in a fast flick is still the hand of the frame before.
           minHandPresenceConfidence: 0.3,
           minTrackingConfidence: 0.3,
         }),
+      });
+      makeSegmenter = (delegate) => ImageSegmenter.createFromOptions(files, {
+        baseOptions: { modelAssetPath: PERSON, delegate },
+        runningMode: 'VIDEO',
+        outputConfidenceMasks: true,
+        outputCategoryMask: false,
       });
       used = await make('GPU').catch(() => { tried = true; return make('CPU'); });
     }
@@ -63,15 +74,38 @@
       loser.landmarker.close();
     }
 
-    function detect(picture) {
+    // Where the person is: 256 x 256 values from 0 to 255 over the whole picture, or null while loading.
+    function findPerson(picture) {
+      if (!segmenter) {
+        segmenter = 'loading';
+        makeSegmenter('GPU').catch(() => makeSegmenter('CPU')).then((made) => { segmenter = made; }, (e) => { segmenter = 'failed'; console.error(e); });
+      }
+      if (segmenter === 'failed') throw new Error('The person model did not load');
+      if (segmenter === 'loading') return null;
+      small ??= new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: false });
+      small.drawImage(picture, 0, 0, 256, 256);
+      let mask = null;
+      segmenter.segmentForVideo(small.canvas, clock, (result) => {
+        const found = result.confidenceMasks[0];
+        mask = { width: found.width, height: found.height, data: Uint8Array.from(found.getAsFloat32Array(), (v) => v * 255) };
+      });
+      return mask;
+    }
+
+    function detect(picture, wantPerson) {
       clock = Math.max(clock + 1, performance.now());
-      const { landmarks, handedness } = look(used, picture);
+      const { landmarks, worldLandmarks, handedness } = look(used, picture);
       frames++;
       seen ||= landmarks.length > 0;
       const ms = used.times.at(-1);
       compare(picture);
       return {
-        hands: landmarks.map((points, i) => ({ points: points.map(({ x, y }) => ({ x, y })), side: handedness[i][0].categoryName })),
+        hands: landmarks.map((points, i) => ({
+          points: points.map(({ x, y }) => ({ x, y })),
+          world: worldLandmarks[i].map(({ x, y, z }) => ({ x, y, z })),
+          side: handedness[i][0].categoryName,
+        })),
+        person: wantPerson ? findPerson(picture) : null,
         ms,
         delegate: used.delegate,
       };
@@ -81,11 +115,11 @@
   }
 
   function inWorker() {
-    const code = `const { load, detect } = (${engine})(${JSON.stringify(TASKS)}, ${JSON.stringify(MODEL)});
+    const code = `const { load, detect } = (${engine})(${[TASKS, HANDS, PERSON].map((s) => JSON.stringify(s))});
       load().then(() => postMessage({ ready: true }), (e) => postMessage({ failed: String(e) }));
       onmessage = ({ data }) => {
-        try { postMessage(detect(data)); } catch (e) { postMessage({ failed: String(e) }); }
-        data.close();
+        try { postMessage(detect(data.picture, data.person)); } catch (e) { postMessage({ failed: String(e) }); }
+        data.picture.close();
       };`;
     // From a Blob, because browsers refuse worker files when index.html is opened by double-click.
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
@@ -98,10 +132,10 @@
     return last.then(() => ({
       place: 'worker',
       // In turn, so that a camera switched off and on again cannot mix up the answers.
-      detect(picture) {
+      detect(picture, person) {
         last = last.catch(() => {}).then(() => {
           const result = answer();
-          worker.postMessage(picture, [picture]);
+          worker.postMessage({ picture, person }, [picture]);
           return result;
         });
         return last;
@@ -110,17 +144,17 @@
   }
 
   async function onPage() {
-    const { load, detect } = engine(TASKS, MODEL);
+    const { load, detect } = engine(TASKS, HANDS, PERSON);
     await load();
     return {
       place: 'page',
-      async detect(picture) {
-        try { return detect(picture); } finally { picture.close(); }
+      async detect(picture, person) {
+        try { return detect(picture, person); } finally { picture.close(); }
       },
     };
   }
 
-  // Resolves to { place, detect(ImageBitmap) }. One picture at a time.
+  // Resolves to { place, detect(ImageBitmap, wantPerson) }. One picture at a time.
   async function createTracker() {
     try {
       return await inWorker();

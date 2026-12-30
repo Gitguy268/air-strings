@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, createAir, pluck } = AirStrings;
+  const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, noteAt, createAir, pluck } = AirStrings;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
   const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
@@ -244,6 +244,7 @@
   };
 
   function onEvent(e) {
+    extra?.onEvent?.(e);
     switch (e.type) {
       case 'play':
         understood();
@@ -345,9 +346,10 @@
         return;
       }
       if (!cameraWanted) return;
-      air.clear();
+      if (!extra) air.clear();
       setMode('camera');
-      tell('Pinch thumb and index finger on both hands, then pull them apart.', true);
+      if (game !== 'strings') enter();
+      else tell('Pinch thumb and index finger on both hands, then pull them apart.', true);
     } catch (error) {
       stopCamera();
       tell(cameraProblem[error.name] ?? 'The camera did not start. Open this page over https or localhost, then try again.');
@@ -399,10 +401,17 @@
         while (waiting && stream === mine) {
           const { seen, taken } = waiting;
           waiting = null;
+          const for_ = extra;
+          const when = taken > seen - 200 && taken < seen ? taken : seen;
+          for_?.taken?.(when);
           const picture = await shrink();
-          const { hands, ms, delegate } = await tracker.detect(picture);
+          const { hands, person, ms, delegate } = await tracker.detect(picture, Boolean(for_?.person));
           if (stream !== mine) return;
-          followHands(hands, seen, taken > seen - 200 && taken < seen ? taken : seen);
+          followHands(hands, seen, when);
+          if (extra && extra === for_) {
+            extra.track?.(air.hands, seen, when);
+            if (person) extra.person(person);
+          }
           speed.ms += (ms - speed.ms) * 0.1;
           speed.delegate = delegate;
         }
@@ -432,8 +441,8 @@
     speed.delay += (now - taken - speed.delay) * 0.1;
 
     const box = cover();
-    air.track(found.map(({ points, side }) => ({
-      side, points: points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h })),
+    air.track(found.map(({ points, world, side }) => ({
+      side, world, points: points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h })),
     })), seen, now - taken);
     const pointing = air.hands.find((h) => !h.pinched);
     if (pointing && now - lastTip > 700) {
@@ -451,6 +460,10 @@
   stage.addEventListener('pointerdown', (e) => {
     wakeAudio();
     const p = spot(e);
+    if (extra) {
+      stage.setPointerCapture(e.pointerId);
+      return extra.pointer?.('down', p, e);
+    }
     const pointer = { p, t: e.timeStamp, grip: air.grab(p), down: p, marks: new WeakMap() };
     // A second finger pulls a string from the first, as two pinching hands do.
     const other = [...pointers.values()].find((o) => o.down && !o.grip);
@@ -465,6 +478,7 @@
 
   stage.addEventListener('pointermove', (e) => {
     const p = spot(e);
+    if (extra) return extra.pointer?.('move', p, e);
     const pointer = pointers.get(e.pointerId);
     if (!pointer) {
       pointers.set(e.pointerId, { p, t: e.timeStamp, grip: null, down: null, marks: new WeakMap() });
@@ -484,6 +498,7 @@
   });
 
   function pointerUp(e) {
+    if (extra) return extra.pointer?.('up', spot(e), e);
     const pointer = pointers.get(e.pointerId);
     if (pointer?.grip) air.drop(pointer.grip, performance.now());
     pointers.delete(e.pointerId);
@@ -493,7 +508,12 @@
   stage.addEventListener('pointerleave', pointerUp);
 
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || !/^\d$/.test(e.key) || e.target.tagName === 'SELECT') return;
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+    if (extra?.key && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
+      wakeAudio();
+      if (extra.key(e.key)) e.preventDefault();
+    }
+    if (!/^\d$/.test(e.key)) return;
     const string = [...air.strings].sort((a, b) => a.a.x + a.b.x - b.a.x - b.b.x)[(Number(e.key) + 9) % 10];
     if (!string) return;
     wakeAudio();
@@ -594,6 +614,7 @@
     }
     g.setLineDash([]);
     g.globalAlpha = 1;
+    if (string.plain) return;
     drawEnd(a, string);
     drawEnd(b, string);
 
@@ -743,12 +764,13 @@
   let drawnAt = performance.now();
   function draw(now) {
     g.setTransform(density * ratio, 0, 0, density * ratio, 0, 0);
-    if (recorder) drawBackground();
+    if (recorder && !extra?.opaque) drawBackground();
     else g.clearRect(0, 0, width, height);
+    extra?.draw(g, now, Math.min(50, now - drawnAt));
     for (const string of air.strings) drawString(string, now);
-    for (const hand of air.hands) drawHand(hand);
+    if (!extra?.ownHands) for (const hand of air.hands) drawHand(hand);
     if (sparks.length) drawSparks(Math.min(50, now - drawnAt));
-    if (mode === 'camera' && look.log) drawPanel();
+    if (mode === 'camera' && look.log && !extra) drawPanel();
   }
 
   // Fewer pixels when a phone cannot keep up. If that does not help, something else is
@@ -794,6 +816,156 @@
     requestAnimationFrame(frame);
   }
 
+  // --- Modes -------------------------------------------------------------------
+  // Everything but Strings is in modes/<name>.js and loads when it is first picked. Each file adds a function to
+  // AirModes that takes `kit` and returns { start, stop, draw(g, now, dt) } and what it needs of
+  //   opaque       it paints the whole picture itself, ownHands: and the hands too
+  //   person(mask) where the person is, for every camera picture; taken() runs when that picture is made
+  //   track(hands, t, when the picture was made), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
+
+  const GAMES = {
+    strings: { files: [] },
+    panes: { files: ['gestures.js', 'gl.js', 'modes/panes.js'], camera: true },
+    vanish: { files: ['gestures.js', 'gl.js', 'strokes.js', 'modes/vanish.js'], camera: true },
+    tree: { files: ['gestures.js', 'modes/tree.js'] },
+    pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
+  };
+  globalThis.AirModes = {};
+  const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
+  const made = {};
+  let game = 'strings';
+  let extra = null; // the running mode, or null for Strings
+  let shelf = []; // the strings that wait while another mode runs
+
+  const scripts = {};
+  const script = (src) => (scripts[src] ??= new Promise((resolve, reject) => {
+    const tag = Object.assign(document.createElement('script'), { src, onload: resolve });
+    tag.onerror = () => { delete scripts[src]; tag.remove(); reject(new Error(`${src} did not load`)); };
+    document.head.append(tag);
+  }));
+
+  const kit = {
+    FILES, air, video, stage, calm, tell, understood, cover,
+    three: () => import(THREE_JS),
+    get width() { return width; },
+    get height() { return height; },
+    get floor() { return height - barHeight(); },
+    get top() { return $('tools').offsetHeight / innerHeight * height; }, // below the mode's own buttons
+    get look() { return look; },
+    get lookName() { return $('look').value; },
+    get scale() { return $('scale').value; },
+    get camera() { return mode === 'camera' && video.videoWidth > 0; },
+    get slow() { return density < pace.full; },
+    // Plays a note at a place in the picture. Change `note.freq` of what comes back to bend it while it rings.
+    play(note, { x, y }, force = 0.5, delay = 0) {
+      const at = { note: { ...note }, a: { x, y }, b: { x, y }, bend: null };
+      sound(at, 200 + 4000 * force, 0.4, delay);
+      return at;
+    },
+    step: (index) => noteAt(index, $('scale').value),
+    get clock() { return audio?.ctx.state === 'running' ? audio.ctx.currentTime : 0; },
+    get audio() { return audio; },
+    // The camera picture, small, for modes that paint over it.
+    inset(g) {
+      if (!kit.camera) return null;
+      const w = Math.min(230, width * 0.26);
+      const h = w * video.videoHeight / video.videoWidth;
+      const x = width - w - 14;
+      const strip = $('tools').getBoundingClientRect(); // on a phone the picture goes below the buttons
+      const y = strip.right / innerWidth * width > x - 8 ? kit.top + 14 : 14;
+      g.save();
+      g.translate(x + w, y);
+      g.scale(-1, 1);
+      g.drawImage(video, 0, 0, w, h);
+      g.restore();
+      g.strokeStyle = look.ink;
+      g.lineWidth = 1.5;
+      g.strokeRect(x, y, w, h);
+      return { x, y, w, h };
+    },
+    save(blob, name) {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+    },
+    // A button or a list in the strip that belongs to the mode.
+    button(text, onclick, attributes = {}) {
+      const button = Object.assign(document.createElement('button'), { textContent: text, onclick() { wakeAudio(); onclick(button); } });
+      Object.assign(button, attributes);
+      $('tools').append(button);
+      return button;
+    },
+    choice(text, key, options, use) {
+      const label = Object.assign(document.createElement('label'), { textContent: `${text} ` });
+      const list = document.createElement('select');
+      for (const [value, name] of Object.entries(options)) list.append(new Option(name, value));
+      if (kept(key) in options) list.value = kept(key);
+      list.onchange = () => { keep(key, list.value); use(list.value); };
+      label.append(list);
+      $('tools').append(label);
+      use(list.value);
+      return list;
+    },
+  };
+
+  function leave() {
+    if (!extra) return;
+    extra.stop();
+    extra = null;
+    $('tools').replaceChildren();
+    silence();
+    air.clear();
+  }
+
+  async function enter() {
+    const name = game;
+    if (extra && extra === made[name]) return tell(extra.hint?.() ?? '', true);
+    const { files, camera } = GAMES[name];
+    try {
+      if (!made[name]) {
+        tell('Loading…');
+        for (const file of files) await script(file);
+        made[name] ??= await AirModes[name](kit);
+      }
+    } catch (error) {
+      console.error(error);
+      if (game === name) { pick('strings'); tell('This mode did not load. Check your connection and pick it again.'); }
+      return;
+    }
+    if (game !== name || extra) return;
+    extra = made[name];
+    air.clear();
+    extra.start();
+    tell(extra.hint?.() ?? '', true);
+    if (camera && mode !== 'camera') startCamera();
+  }
+
+  function pick(name) {
+    if (name === game) return;
+    if (!extra && game === 'strings' && mode !== 'start') shelf = air.strings.map(({ a, b }) => [{ ...a }, { ...b }]);
+    leave();
+    game = name;
+    $('game').value = name;
+    document.body.dataset.game = name;
+    air.setPulling(name === 'strings');
+    try { history.replaceState(null, '', name === 'strings' ? location.pathname + location.search : `#${name}`); } catch { /* some file:// pages refuse */ }
+    describe();
+    if (mode === 'start') return;
+    silence();
+    air.clear();
+    tell('');
+    if (name === 'strings') shelf.forEach(([a, b]) => air.add(a, b));
+    else enter();
+  }
+
+  function describe() {
+    for (const choice of document.querySelectorAll('#games input')) choice.checked = choice.value === game;
+    for (const text of document.querySelectorAll('#intro [data-for]')) text.hidden = text.dataset.for !== game;
+    $('without-camera').hidden = Boolean(GAMES[game].camera);
+  }
+
   // --- Recording ---------------------------------------------------------------
 
   function record() {
@@ -812,11 +984,7 @@
       recorder = null;
       $('record').textContent = 'Record';
       $('record').ariaPressed = 'false';
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(new Blob(parts, { type }));
-      link.download = `air-strings.${type.includes('mp4') ? 'mp4' : 'webm'}`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      kit.save(new Blob(parts, { type }), `air-strings.${type.includes('mp4') ? 'mp4' : 'webm'}`);
       tell('Saved to your downloads.');
       setTimeout(() => { if ($('status').textContent.startsWith('Saved')) tell(''); }, 4000);
     };
@@ -834,6 +1002,7 @@
   $('without-camera').onclick = () => {
     wakeAudio();
     setMode('touch');
+    if (game !== 'strings') { air.clear(); return enter(); }
     tell(matchMedia('(pointer: coarse)').matches
       ? 'Swipe across the strings. Put down two fingers to pull a new one.'
       : 'Move across the strings to play. Drag to pull a new one.', true);
@@ -843,7 +1012,7 @@
     if (mode === 'camera') { stopCamera(); tell(''); } else startCamera();
   };
   $('harp').onclick = () => { silence(); understood(); fillHarp(); };
-  $('clear').onclick = () => { silence(); air.clear(); };
+  $('clear').onclick = () => { silence(); air.clear(); extra?.clear?.(); };
   $('record').onclick = record;
   $('more').onclick = () => { $('more').ariaExpanded = String($('more').ariaExpanded !== 'true'); };
 
@@ -869,6 +1038,7 @@
       document.body.dataset.look = $('look').value;
       document.querySelector('meta[name=theme-color]').content = look.page;
       sparks = [];
+      extra?.restyle?.();
     },
   };
   for (const [key, use] of Object.entries(choices)) {
@@ -878,6 +1048,12 @@
     list.onchange = () => { keep(key, list.value); use(); };
     use();
   }
+  $('game').onchange = () => { wakeAudio(); pick($('game').value); };
+  for (const choice of document.querySelectorAll('#games input')) choice.onchange = () => pick(choice.value);
+  const asked = location.hash.slice(1);
+  if (asked in GAMES) pick(asked);
+  addEventListener('hashchange', () => { const name = location.hash.slice(1) || 'strings'; if (name in GAMES) pick(name); });
+
   $('knob').onclick = () => {
     const list = $('sound');
     wakeAudio();
