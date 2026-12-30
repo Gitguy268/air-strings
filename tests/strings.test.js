@@ -10,7 +10,7 @@ function hand(x, y, gap) {
   p[4] = { x: x - gap * 40, y };
   p[8] = { x: x + gap * 40, y };
   for (const tip of [12, 16, 20]) p[tip] = { x, y: y - 2000 };
-  return p;
+  return { points: p };
 }
 
 function setup() {
@@ -61,6 +61,8 @@ test('a hand that leaves lets go of what it held', () => {
   air.track([hand(700, 300, 0.1)], 33);
   assert.equal(air.hands[0].grip.string, s);
   air.track([], 300);
+  assert.equal(air.hands.length, 1, 'a short blackout does not drop the string');
+  air.track([], 600);
   assert.equal(air.hands.length, 0);
   assert.equal(air.strings.length, 1);
 });
