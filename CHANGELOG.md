@@ -3,6 +3,8 @@
 ## 4.0.0 (unreleased)
 
 - One pinch does everything, in every mode and with one hand: take, pull, draw, move and press buttons.
+- A very small network recognises the pinch, trained on recorded hands. It sees far fewer pinches that are not there while you talk, wave or swing.
+- Fingers that flick open play the string they pass.
 - What you can take lights up first, and a ring shows how far your fingers are closed.
 - A short practice round in each mode. In the first one the page learns how your own pinch looks.
 - Undo, also after Clear.

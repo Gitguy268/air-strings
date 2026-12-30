@@ -123,6 +123,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | --- | --- |
 | `strings.js` | Notes, strings, crossings and the pluck. No page needed, so the tests cover it |
 | `pointer.js` | Turns hands into pointers: pinch, aim, hold and what happens when the camera loses you |
+| `pinch.js`, `pinch-net.js` | The small network that recognises a pinch, and its weights |
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
 | `sounds.js` | The list of instruments and which recording plays a note |
@@ -133,11 +134,14 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
 | `record.html` | Records the points of your hands, to test all this on real movements |
+| `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
 
 The camera is always a little late. When a finger is moving fast, the path is extended by the measured delay, up to 40 ms, so the note comes closer to the moment you touch the string. Points are steadied with the [One Euro filter](https://gery.casiez.net/1euro/). Folded fingers, resting fingers and slow drifting do not play.
+
+Whether you pinch is decided by a network of 529 numbers. It looks at the gap between thumb and index finger, the shape of the hand and how both moved in the last quarter of a second, so fingers that come close while you talk or wave do not count. It takes about 2 microseconds per hand.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
@@ -173,6 +177,24 @@ The printed racket in made pictures of a swing (`tests/markers.test.js`):
 | --- | --- | --- |
 | Racket found, 36 pictures | 11 | 36 |
 
+With recorded hands of one person, on a Mac and a phone (`tests/replay.test.js`). The network learned from the first half of each recording; these are the second halves, about three minutes in all:
+
+| | 3.0 | 4.0 without the network | 4.0 |
+| --- | --- | --- | --- |
+| Pinches seen | 56 of 62 | 60 of 62 | 60 of 62 |
+| Pinches seen while resting, talking, waving, reaching or swinging | 9 in 57 s | 7 in 57 s | 2 in 57 s |
+| Flicks that sound | 3 of 10 | 5 of 10 | 7 of 10 |
+| Drags dropped | 0 of 6 | 0 of 6 | 1 of 6 |
+
+A pinch counts for a tone from 700 ms before it, because people pinch ahead of the tone. That window was 350 ms at first and was widened after seeing the results; with 350 ms the first row is 52, 54 and 54. On the Mac there was no hand in view during the talking part.
+
+With photos of many other people (hand points from [HaGRID v2](https://github.com/hukenovs/hagrid) by way of [this set](https://huggingface.co/datasets/zhouxzh/portable-hagridv2-mediapipe-hand)), which were looked at while choosing what the network sees, but not trained on:
+
+| | Fixed gap | Network |
+| --- | --- | --- |
+| OK signs seen as a pinch | 523 of 533 | 533 of 533 |
+| Other gestures seen as a pinch | 40 of 9234 | 15 of 9234 |
+
 With scripted hands that tremble like real tracking (`tests/hands.test.js`):
 
 | | 1.0 | 2.0 |
@@ -185,11 +207,13 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- Not yet tested on a real phone. The numbers above imitate a slow processor, not a phone's camera or graphics chip.
+- On a real phone only the recorder has run so far, not the modes themselves.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
-- The controls were tested with scripted hands in every mode. Not yet with recordings of real hands or a real printed racket.
+- The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
+- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag.
+- The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
 - Vanish needs a camera that stands still. After it moves, the room is learned again.
 - A pinch with your fingers pointing straight at the camera is hard to see. Hold your hand a little sideways.
 - Table tennis runs at three quarters of real speed, because a camera sees your swing a little late.
