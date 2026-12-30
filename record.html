@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Air strings: record your hands</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+  main { position: fixed; inset: auto 0 0; padding: 1.2rem max(1.2rem, 4vw) max(1.4rem, env(safe-area-inset-bottom)); background: var(--page); }
+  main p { max-width: 40rem; margin-bottom: 0.7rem; }
+  h1 { font-size: clamp(2rem, 4vw, 3rem); }
+  #say {
+    position: fixed; inset: max(0.8rem, env(safe-area-inset-top)) 0.8rem auto; margin: 0 auto; width: fit-content; max-width: calc(100vw - 1.6rem);
+    padding: 0.6rem 1.2rem; text-align: center; font-size: clamp(1.4rem, 3.4vw, 2.4rem); font-weight: 650; line-height: 1.25;
+    color: var(--main-text); background: var(--main); border-radius: var(--corner);
+  }
+  #say small { display: block; font-size: 0.55em; font-weight: 500; }
+  #say:empty { display: none; }
+  #again { position: fixed; right: 0.8rem; bottom: max(0.8rem, env(safe-area-inset-bottom)); background: var(--bar); }
+</style>
+</head>
+<body data-mode="start" data-look="real">
+<video id="video" playsinline muted></video>
+<canvas id="stage" aria-hidden="true"></canvas>
+<p id="say" role="status"></p>
+<button id="again" hidden>Repeat this part</button>
+<main>
+  <h1>Record your hands</h1>
+  <p id="about">Follow the prompts for about four minutes, so Air strings can be tuned on real movements. The file holds 21 points per hand and the time of each prompt. It holds no video or pictures, and nothing is sent anywhere.</p>
+  <p id="how">Put the device where you play, about an arm’s length away, with the sound on. A high tone means pinch, a low tone means open.</p>
+  <div class="choices"><button id="go" class="primary">Start the camera</button></div>
+</main>
+<script src="tracker.js"></script>
+<script src="record.js"></script>
+</body>
+</html>
