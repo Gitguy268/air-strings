@@ -77,8 +77,12 @@ function disguise(frames, fit, random) {
   // Many people fold their other fingers when they pinch.
   const fold = random() < 0.35 ? 0.3 + 0.7 * random() : 1;
   const fingers = [1, 1, fold + n() * 0.06, fold + n() * 0.06, fold + n() * 0.06];
-  // In a fist thumb and index are close too. Nobody recorded one, so some hands make one all the time.
-  const fist = random() < 0.12;
+  // Two things nobody recorded, so some hands do them all the time. Neither is a pinch: a fist, where thumb and index are
+  // close too, and a bent index finger with the thumb away from it.
+  const pose = random();
+  const fist = pose < 0.12;
+  const apart = pose > 0.82 ? 0.5 + random() * 0.6 : 0;
+  const aside = n() * 0.8;
   const [deep, across] = [0.1 + random() * 0.35, random()];
   let on = FIT.on;
   let off = FIT.off;
@@ -90,7 +94,7 @@ function disguise(frames, fit, random) {
     kept = frames.filter((f) => f.t - last >= step && ((last = f.t), true));
   } else if (random() < 0.5) kept = frames.filter(() => random() > 0.12);
   return {
-    fist, fit: { on, off },
+    never: fist || apart > 0, fit: { on, off },
     frames: kept.map((frame) => ({
       ...frame,
       hands: frame.hands.map(({ side, points }) => {
@@ -109,6 +113,12 @@ function disguise(frames, fit, random) {
           }
           const [a, b] = [q[6], q[11]];
           q[4] = { x: a.x + (b.x - a.x) * across, y: a.y + (b.y - a.y) * across };
+          q[3] = { x: (q[2].x + q[4].x) / 2, y: (q[2].y + q[4].y) / 2 };
+        }
+        if (apart) {
+          // Away from the index tip, on the side of the thumb.
+          const way = Math.atan2(points[4].y - points[12].y, points[4].x - points[12].x) + aside;
+          q[4] = { x: q[8].x + Math.cos(way) * apart * palm, y: q[8].y + Math.sin(way) * apart * palm };
           q[3] = { x: (q[2].x + q[4].x) / 2, y: (q[2].y + q[4].y) / 2 };
         }
         return { side, points: q.map((p) => {
@@ -133,7 +143,7 @@ function examples(parts, random) {
       const seen = pass ? disguise(frames, fit, random) : { frames, fit };
       for (const track of tracks(seen.frames)) {
         track.forEach((e, i) => {
-          const y = seen.fist ? 0 : seen.frames[e.f].right[e.h];
+          const y = seen.never ? 0 : seen.frames[e.f].right[e.h];
           if (y === null || e.t >= secondFrom(part) || e.t - track[0].t < 120) return;
           let from = i;
           while (from > 0 && e.t - track[from - 1].t <= 360 && track[from].t - track[from - 1].t < 150) from--;

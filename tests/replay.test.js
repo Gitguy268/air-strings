@@ -23,6 +23,7 @@ function flicks(part, fit) {
   const string = air.add({ x, y: view.height * 0.2 }, { x, y: view.height * 0.8 });
   const before = JSON.stringify([string.a, string.b]);
   for (const frame of part.frames) { ({ t } = frame); air.track(handsOf({ ...part, box }, frame), t, frame.late); }
+  air.forgetHands?.(t); // the recording may stop in the middle of a pull
   const cues = part.cues.filter((c, i, all) => (second ? i >= all.length / 2 : i < all.length / 2));
   return {
     asked: cues.length, sounded: cues.filter((c) => plays.some((p) => p > c.t - 350 && p < c.t + 650)).length,

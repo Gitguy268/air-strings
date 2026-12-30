@@ -177,13 +177,13 @@ The printed racket in made pictures of a swing (`tests/markers.test.js`):
 | --- | --- | --- |
 | Racket found, 36 pictures | 11 | 36 |
 
-With recorded hands of one person, on a Mac and a phone (`tests/replay.test.js`). The network learned from the first half of each recording; these are the second halves, about three minutes in all:
+With recorded hands of one person, on a Mac and a phone (`tests/replay.test.js`). The network learned from the first half of each recording, plus made-up variations; these are the second halves, about three minutes in all:
 
 | | 3.0 | 4.0 without the network | 4.0 |
 | --- | --- | --- | --- |
 | Pinches seen | 56 of 62 | 60 of 62 | 60 of 62 |
 | Pinches seen while resting, talking, waving, reaching or swinging | 9 in 57 s | 7 in 57 s | 2 in 57 s |
-| Flicks that sound | 3 of 10 | 5 of 10 | 7 of 10 |
+| Flicks that sound | 3 of 10 | 5 of 10 | 8 of 10 |
 | Drags dropped | 0 of 6 | 0 of 6 | 1 of 6 |
 
 A pinch counts for a tone from 700 ms before it, because people pinch ahead of the tone. That window was 350 ms at first and was widened after seeing the results; with 350 ms the first row is 52, 54 and 54. On the Mac there was no hand in view during the talking part.
@@ -192,7 +192,7 @@ With photos of many other people (hand points from [HaGRID v2](https://github.co
 
 | | Fixed gap | Network |
 | --- | --- | --- |
-| OK signs seen as a pinch | 523 of 533 | 533 of 533 |
+| OK signs seen as a pinch | 523 of 533 | 532 of 533 |
 | Other gestures seen as a pinch | 40 of 9234 | 15 of 9234 |
 
 With scripted hands that tremble like real tracking (`tests/hands.test.js`):
