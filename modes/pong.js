@@ -5,7 +5,7 @@ AirModes.pong = async (kit) => {
   const THREE = await kit.three();
   const P = AirPong;
   const { vec, unit } = P;
-  const { palmOf } = AirStrings;
+  const { palmOf } = AirPointer;
   const { centreOf } = AirGestures;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const TAU = Math.PI * 2;
@@ -219,7 +219,7 @@ AirModes.pong = async (kit) => {
   // --- The racket: from the picture to the hall --------------------------------------------
 
   let game = null;
-  let racket = 'hand'; // or 'marker'
+  let racket = 'easy'; // it swings by itself; 'hand' is your own swing and 'marker' the printed one
   let paused = false;
   let mouse = null; // { x, y } in frame units
   let last = null; // the sample before this one
@@ -302,6 +302,7 @@ AirModes.pong = async (kit) => {
     const seen = hands.filter((h) => h.seen === t);
     const hand = seen.find((h) => h.id === handId) ?? seen.sort((a, b) => b.palm - a.palm)[0];
     if (hand) handId = hand.id;
+    if (racket === 'easy') return undefined;
     const found = hand ? fromHand(hand, when) : null;
     if (racket === 'marker' && reader) return settle(when, { hand: found });
     if (found) feed(found);
@@ -375,17 +376,37 @@ AirModes.pong = async (kit) => {
     if (marker ?? hand) feed(marker ?? hand);
   }
 
-  // A mouse has no depth: the racket swings by itself, faster when you move faster, and sends the ball where you move.
+  const PULL = { much: 0.4, some: 0.25, none: 0.1 }; // m to the side
+  function meet(p) {
+    const { ball, rally, phase, speed: pace } = game;
+    if (phase !== 'live' || rally.hitter > 0 || ball.v.z <= 0) return p;
+    const f = P.ballAt(ball.p, ball.v, ball.w);
+    let s = 0;
+    for (; f.p.z < PLACE && s < 0.6; s += 1 / 120) P.step(f, 1 / 120);
+    if (f.p.z < PLACE) return p;
+    const share = clamp(1 - (s / pace - 0.05) / 0.35, 0, 1);
+    const side = PULL[Object.keys(PULL).find((k) => P.HELP[k] === game.help)];
+    return vec(p.x + clamp(f.p.x - p.x, -side, side) * share, p.y + (f.p.y - p.y) * share, p.z);
+  }
+
+  // A mouse has no depth, and the camera sees that of a hand badly: the racket swings by itself, faster when you move faster, and sends the ball where you move.
   function feedMouse(now) {
-    if (!mouse || kit.camera) return;
+    if (kit.camera && racket !== 'easy') return;
+    if (kit.camera) {
+      const hand = kit.air.hands.find((h) => h.id === handId && !h.lost);
+      if (hand) mouse = centreOf(hand.points);
+    }
+    if (!mouse) return;
     const t = now / 1000;
     const p = under(mouse, PLACE);
     const dt = last ? t - last.t : 0;
     const v = dt > 0.004 && dt < 0.2 ? vec((p.x - last.p.x) / dt, (p.y - last.p.y) / dt, 0) : vec();
     const s = Math.exp(-dt / 0.05);
+    // The last stretch to the ball is done for you, more of it with more help: a camera is too slow to be exact.
+    const place = kit.camera ? meet(p) : p;
     const real = last?.real ? { x: v.x + (last.real.x - v.x) * s, y: v.y + (last.real.y - v.y) * s } : { x: 0, y: 0 };
     const n = unit(vec(clamp(real.x * 0.09 - p.x * 0.22, -0.4, 0.4), 0.13, -1));
-    game.path.add({ t, p, v, hit: vec(clamp(real.x * 0.5, -1.6, 1.6), clamp(0.4 + real.y * 0.45, -1.4, 2.2), -(1.55 + Math.min(1.3, Math.hypot(real.x, real.y) * 0.22))), n, sure: 1 });
+    game.path.add({ t, p: place, v, hit: vec(clamp(real.x * 0.5, -1.6, 1.6), clamp(0.4 + real.y * 0.45, -1.4, 2.2), -(1.55 + Math.min(1.3, Math.hypot(real.x, real.y) * 0.22))), n, sure: 1 });
     last = { t, p, real, point: mouse, away: usual };
   }
 
@@ -434,7 +455,7 @@ AirModes.pong = async (kit) => {
     const now = performance.now();
     switch (type) {
       case 'your serve':
-        kit.tell(kit.camera ? 'Your serve. Hold your hand still, then hit the ball as it comes down.' : 'Your serve. Hold still for a moment.', true);
+        kit.tell(racket === 'easy' && kit.camera ? 'Your serve. Pinch, or hold still for a moment.' : kit.camera ? 'Your serve. Hold your hand still, then hit the ball as it comes down.' : 'Your serve. Click, or hold still for a moment.', true);
         break;
       case 'bounce': click('table', data); break;
       case 'floor': click('floor', data); break;
@@ -536,7 +557,7 @@ AirModes.pong = async (kit) => {
     }
     if (!shown) {
       feedMouse(now);
-      game.latency = kit.camera ? 0.05 : 0.01;
+      game.latency = kit.camera && racket !== 'easy' ? 0.05 : 0.01;
       if (!paused) game.advance(now / 1000);
       const pose = game.pose();
       shown = { ball: game.shown(), me: pose && { p: pose.p, n: pose.n }, rival: { p: game.rival.p, n: game.rival.n }, visible: game.visible };
@@ -663,19 +684,22 @@ AirModes.pong = async (kit) => {
     kit.tell(hint(), true);
   }
   const hint = () => (kit.camera
-    ? (racket === 'marker' ? 'Hold the printed racket up to the camera.' : 'Your open hand is the racket. Hold it up, palm to the camera.')
+    ? { easy: 'Move your hand: the racket follows and swings by itself. Move into the ball to steer it.', marker: 'Hold the printed racket up to the camera.', hand: 'Your open hand is the racket. Hold it up, palm to the camera, and swing.' }[racket]
     : 'Your mouse or finger is the racket. It swings by itself when the ball comes; move into the ball to steer it.');
 
   return {
     opaque: true,
     ownHands: true,
+    get zoom() { return racket === 'easy' ? 1.5 : 1; },
     start() {
       game ??= P.createMatch({ emit });
       kit.choice('Rival', 'rival', Object.fromEntries(LEVEL_NAMES.map((n, i) => [i, n])), (v) => { game.rival.level = P.LEVELS[v]; });
       kit.choice('Aim help', 'help', { much: 'Much', some: 'Some', none: 'None' }, (v) => { game.help = P.HELP[v]; gain = GAINS[v]; });
       sheet = null;
-      kit.choice('Racket', 'racket', { hand: 'Hand', marker: 'Printed' }, (v) => {
+      kit.choice('Racket', 'racket 4', { easy: 'Easy', hand: 'Real swing', marker: 'Printed' }, (v) => {
         racket = v;
+        mouse = last = null;
+        if (game.phase !== 'idle') kit.tell(hint(), true);
         offset = { x: 0, y: 0, far: 1 };
         waiting.clear();
         if (v === 'marker') startReader();
@@ -698,8 +722,10 @@ AirModes.pong = async (kit) => {
       reading = false;
     },
     hint, restyle, track, taken, draw,
-    pointer(type, p) {
+    pointer(type, p, e) {
       if (type === 'down' && replay) replay = null;
+      if (type === 'down') game.serveNow();
+      if (e.hand) return; // the middle of the hand steers, not the fingers
       if (type === 'up' && !matchMedia('(pointer: fine)').matches) return;
       mouse = p;
     },

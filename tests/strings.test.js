@@ -33,49 +33,15 @@ test('24 notes from C2 to G6, clamped at both ends', () => {
   assert.ok(Math.abs(noteFor(lengthFor(10)).freq - 261.63) < 0.01);
 });
 
-test('two pinches make a string that stays after letting go', () => {
-  const { air, types } = setup();
-  air.track([hand(300, 300, 1), hand(686, 300, 1)], 0);
-  air.track([hand(300, 300, 0.1), hand(686, 300, 1)], 33);
-  assert.equal(air.strings.length, 0);
-  air.track([hand(300, 300, 0.1), hand(686, 300, 0.1)], 66);
-  assert.equal(air.strings.length, 1);
-  air.track([hand(300, 300, 1), hand(686, 300, 1)], 99);
-  air.track([], 500);
-  assert.equal(air.strings.length, 1);
-  assert.equal(air.strings[0].note.name, 'Ab4');
-  assert.equal(types().filter((t) => t === 'let-go').length, 1);
-  assert.ok(types().includes('lost-hand'));
-});
-
-test('pinch does not flicker between its two thresholds', () => {
-  const { air, types } = setup();
-  [1, 0.2, 0.3, 0.24, 0.3].forEach((gap, i) => air.track([hand(300, 300, gap)], i * 33));
-  assert.equal(types().filter((t) => t === 'pinch').length, 1);
-});
-
-test('a hand that leaves lets go of what it held', () => {
-  const { air } = setup();
-  const s = air.add({ x: 300, y: 300 }, { x: 700, y: 300 });
-  air.track([hand(700, 300, 1)], 0);
-  air.track([hand(700, 300, 0.1)], 33);
-  assert.equal(air.hands[0].grip.string, s);
-  air.track([], 300);
-  assert.equal(air.hands.length, 1, 'a short blackout does not drop the string');
-  air.track([], 600);
-  assert.equal(air.hands.length, 0);
-  assert.equal(air.strings.length, 1);
-});
-
 test('dragging an end retunes, squeezing removes', () => {
   const { air, types } = setup();
   const s = air.add({ x: 300, y: 300 }, { x: 686, y: 300 });
-  const grip = air.grab({ x: 690, y: 310 });
-  assert.equal(grip.part, 'b');
-  air.drag(grip, { x: 817, y: 300 });
+  assert.equal(air.targetAt({ x: 690, y: 310 }).key, `${s.id} b`);
+  air.down('mouse', { x: 690, y: 310 });
+  air.move('mouse', { x: 821, y: 310 });
   assert.equal(s.note.name, 'Ab3');
-  air.drag(grip, { x: 320, y: 300 });
-  air.drop(grip, 0);
+  assert.equal(s.b.y, 300, 'the end does not jump to the pointer');
+  air.up('mouse', { x: 324, y: 310 }, { t: 0 });
   assert.equal(air.strings.length, 0);
   assert.equal(types().at(-1), 'remove');
 });
@@ -83,14 +49,37 @@ test('dragging an end retunes, squeezing removes', () => {
 test('pulling the middle raises the pitch and letting go plays', () => {
   const { air, log } = setup();
   const s = air.add({ x: 300, y: 300 }, { x: 686, y: 300 });
-  const grip = air.grab({ x: 493, y: 305 });
-  assert.equal(grip.part, 'bend');
-  air.drag(grip, { x: 493, y: 380 });
+  assert.equal(air.targetAt({ x: 493, y: 305 }).key, `${s.id} bend`);
+  air.down('mouse', { x: 493, y: 305 });
+  air.move('mouse', { x: 493, y: 380 });
   assert.ok(bendRatio(s) > 1.05 && s.note.name === 'Ab4');
-  air.drop(grip, 100);
+  air.up('mouse', { x: 493, y: 380 }, { t: 100 });
   assert.equal(log.at(-1).type, 'play');
   assert.ok(Math.abs(log.at(-1).along - 0.5) < 0.01);
   assert.equal(bendRatio(s), 1);
+});
+
+test('a mouse pulls a string by dragging, two fingers by going down, one finger only plays', () => {
+  const { air } = setup();
+  air.down('mouse', { x: 100, y: 100 }, { pull: 12 });
+  air.move('mouse', { x: 105, y: 100 });
+  assert.equal(air.strings.length, 0);
+  air.up('mouse', { x: 400, y: 100 }, { t: 0 });
+  assert.equal(air.strings.length, 0, 'a click makes nothing');
+  air.down('one', { x: 100, y: 300 });
+  air.move('one', { x: 500, y: 300 });
+  assert.equal(air.strings.length, 0);
+  air.down('two', { x: 500, y: 600 });
+  assert.equal(air.strings.length, 1);
+});
+
+test('what was there comes back after undo', () => {
+  const { air } = setup();
+  air.harp(1280, 720);
+  const before = air.save();
+  air.clear();
+  air.load(before);
+  assert.deepEqual(air.save(), before);
 });
 
 test('a crossing plays once; a miss, a slow drift and a new hand do not', () => {

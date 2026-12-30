@@ -489,6 +489,7 @@
     };
     let [since, left, flying, dead] = [0, 0, false, false];
     let [history, log, before, touch, waiting, near] = [[], [], null, null, null, null];
+    let pressed = false; // asked to serve now, without holding still
     let [judged, tossY, lowAt, arrived, launch, shift, holdAt] = [-Infinity, 1, null, null, null, vec(), 0];
 
     const phase = (name) => { game.phase = name; since = 0; };
@@ -506,6 +507,7 @@
     }
 
     function serveWait() {
+      pressed = false;
       Object.assign(game, { hold: 0, visible: false });
       holdAt = game.now;
       flying = false;
@@ -539,8 +541,9 @@
       // A restless hand must not wait for ever: the longer it takes, the more movement is fine.
       const calm = clamp(0.09 + 0.04 * (since - 2), 0.09, 0.25);
       const still = !unseen(0.25) && path.spread(game.now - 0.45) < calm;
-      game.hold = clamp(game.hold + (still ? 1 : -2) * dt / HOLD, 0, 1);
+      game.hold = pressed ? 1 : clamp(game.hold + (still ? 1 : -2) * dt / HOLD, 0, 1);
       if (game.hold < 1) return;
+      pressed = false;
       tossY = ball.p.y - TOSS_UP;
       ball.v = vec(0, 2.4, 0);
       rally.start(1);
@@ -793,6 +796,7 @@
     game.stop = () => { phase('idle'); game.visible = false; path.clear(); };
     // Where to draw the ball: a late hit moves it, and that is spread over a few pictures.
     game.shown = () => add(game.ball.p, shift);
+    game.serveNow = () => { if (game.phase === 'hold') pressed = true; };
     game.pose = () => path.at(game.now + game.latency);
     // Where the ball will come down on your side, to show it in advance.
     game.landing = () => {

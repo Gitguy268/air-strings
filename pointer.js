@@ -1,0 +1,212 @@
+// Turns hands into pointers: a pinch presses, an open hand hovers. Which hand is which, steady points, where you
+// aimed and what happens when the camera loses you are decided here, so every mode behaves the same.
+(function (root) {
+  'use strict';
+
+  // Gap between thumb and index as a share of the palm. These fit most hands; the practice round measures yours.
+  const FIT = { on: 0.25, off: 0.45 };
+  const WIDE = 0.8;
+  // Speeds are for a palm of 100, so a hand close to the camera behaves the same as one further away.
+  const PALM = 100;
+  const HAND_JUMP = 260;
+  const LOST_MS = 200;
+  const HELD_MS = 1000; // a hand that holds something may be out of sight this long
+  const GAP_MS = 150; // longer without a picture than this counts as out of sight
+  const SURE_MS = 150; // a hand must be in view this long before it can press
+  const AFTER_PINCH_MS = 250;
+  const MAX_DELAY_MS = 40;
+  const TIPS = [4, 8, 12, 16, 20];
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  // A hand turned towards or away from the camera shows a short palm but keeps its width, and the reverse.
+  const palmOf = (h) => Math.max(dist(h[0], h[9]), 1.2 * dist(h[5], h[17])) || 1;
+  const curled = (h, tip) => (tip === 4 ? dist(h[4], h[17]) < dist(h[2], h[17]) : dist(h[tip], h[0]) < dist(h[tip - 2], h[0]));
+  // How far around the fingers something may be and still be taken.
+  const reachOf = (palm) => clamp(palm * 0.55, 40, 80);
+
+  // One Euro filter (Casiez, Roussel and Vogel, 2012): steady when slow, almost no lag when fast.
+  function follow(point, to, seconds, palm) {
+    const ease = (hz) => 1 - Math.exp(-2 * Math.PI * hz * seconds);
+    const turn = ease(3);
+    point.vx += ((to.x - point.x) / seconds - point.vx) * turn;
+    point.vy += ((to.y - point.y) / seconds - point.vy) * turn;
+    const step = ease(0.7 + 3 * Math.hypot(point.vx, point.vy) / palm);
+    point.x += (to.x - point.x) * step;
+    point.y += (to.y - point.y) * step;
+  }
+
+  // `to` gets down(id, point, more), move(id, point) and up(id, point); more is { aim, reach, hand, t }.
+  // flick(from, to, dt, t, more) gets the path of every stretched fingertip of an open hand.
+  function createHands({ to, flick = () => {}, emit = () => {} }) {
+    let hands = [];
+    let nextId = 1;
+    let fit = FIT;
+
+    // Which known hand is which found one: the pairing with the least total distance.
+    // Greedy pairing would swap two hands that pass each other.
+    function pair(found, t) {
+      const cost = ({ points, side }, hand) => {
+        const away = t - hand.seen;
+        const ahead = Math.min(away, 100) / 1000;
+        const wrist = hand.steady[0];
+        const d = Math.hypot(points[0].x - wrist.x - wrist.vx * ahead, points[0].y - wrist.y - wrist.vy * ahead);
+        const jump = Math.max(HAND_JUMP, 2.5 * hand.palm) * (1 + Math.max(0, away - LOST_MS) / 400);
+        return Math.min(1, d / jump + (side && hand.side && side !== hand.side ? 0.4 : 0));
+      };
+      let best = { sum: Infinity, match: [] };
+      const options = [...hands, null];
+      for (const a of options) {
+        for (const b of found.length > 1 ? options : [null]) {
+          if (a && a === b) continue;
+          const costs = found.map((f, i) => ([a, b][i] ? cost(f, [a, b][i]) : 1));
+          const sum = costs.reduce((x, y) => x + y, 0);
+          if (sum < best.sum) best = { sum, match: [a, b].map((hand, i) => (costs[i] < 1 ? hand : null)) };
+        }
+      }
+      return best.match;
+    }
+
+    // One camera picture: up to two hands, each { points: 21 in MediaPipe order, side }, seen at time t.
+    // `delay` is how many ms ago that was.
+    function track(found, t, delay = 0) {
+      const match = pair(found, t);
+      found.forEach(({ points, side, world }, i) => {
+        const palmNow = palmOf(points);
+        const gap = dist(points[4], points[8]) / palmNow;
+        const bent = TIPS.map((tip) => curled(points, tip));
+        const still = () => points.map((p) => ({ x: p.x, y: p.y, vx: 0, vy: 0 }));
+        let hand = match[i];
+        if (!hand) {
+          hand = {
+            id: nextId++, side, world, seen: t, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
+            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: 0, quiet: 0, trace: [], point: mid(points[4], points[8]),
+          };
+          hands.push(hand);
+          emit({ type: 'new-hand', hand });
+          return;
+        }
+        const dt = t - hand.seen;
+        if (dt <= 0) return;
+        const before = { raw: hand.raw, gap: hand.gap, bent: hand.bent };
+        hand.palm += (palmNow - hand.palm) * 0.3;
+        if (dt > GAP_MS) {
+          // Back in sight. What it held stays there until it is clear that the fingers are still closed.
+          if (hand.held) hand.frozen ??= hand.point;
+          hand.steady = still();
+          hand.trace = [];
+        } else {
+          hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
+        }
+        Object.assign(hand, { raw: points, world, seen: t, gap, bent });
+        const wasPinched = hand.pinched;
+        grip(hand, t);
+        if (hand.pinched || wasPinched || t < hand.quiet || dt > 120) return;
+        // Thumb and index closing in to take hold of something do not play it on the way.
+        const closing = gap < 0.65 && gap < before.gap - 0.05;
+        TIPS.forEach((tip, k) => {
+          if ((k < 2 && closing) || (bent[k] && before.bent[k])) return;
+          flick(before.raw[tip], points[tip], dt, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
+        });
+      });
+
+      hands = hands.filter((hand) => {
+        if (t - hand.seen <= (hand.held ? HELD_MS : LOST_MS)) return true;
+        release(hand, t, hand.point);
+        emit({ type: 'lost-hand', hand });
+        return false;
+      });
+      glide(t);
+    }
+
+    // Closing or opening the fingers moves the point between them. This is where it was before they started.
+    function settled(hand) {
+      const { trace } = hand;
+      const now = trace.at(-1);
+      const way = hand.pinched ? 1 : -1;
+      let i = trace.length - 1;
+      while (i > 0 && now.t - trace[i - 1].t < 250 && (trace[i - 1].gap - trace[i].gap) * way > -0.02) i--;
+      // A hand on the move means to be where it is now.
+      return dist(trace[i].point, now.point) < 0.5 * hand.palm ? trace[i].point : now.point;
+    }
+
+    function grip(hand, t) {
+      const { steady, gap, trace } = hand;
+      hand.point = mid(steady[4], steady[8]);
+      trace.push({ t, gap, point: hand.point });
+      while (t - trace[0].t > 350) trace.shift();
+      hand.open = gap > fit.off ? hand.open + (gap > fit.off + 0.15 ? 2 : 1) : 0;
+      if (!hand.open) hand.frozen = null;
+      const last = trace.at(-2);
+      // Fingers that close fast are nearly there: count the pinch a little early.
+      const soon = last ? gap + Math.min(0, (gap - last.gap) / (t - last.t)) * 30 : gap;
+      // Letting go needs one picture that is wide open, three that are clearly open or five that are a little open.
+      const pinched = hand.pinched ? hand.open < 5 && gap < WIDE : gap < fit.on || (gap < fit.on * 1.5 && soon < fit.on * 0.6);
+      if (!pinched && !hand.pinched) hand.armed ||= t - hand.since >= SURE_MS;
+      if (pinched === hand.pinched) return;
+      hand.pinched = pinched;
+      if (pinched) {
+        emit({ type: 'pinch', hand });
+        if (!hand.armed) return;
+        hand.held = true;
+        to.down(hand.id, hand.point, { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
+      } else {
+        hand.quiet = t + AFTER_PINCH_MS;
+        release(hand, t, settled(hand));
+        emit({ type: 'unpinch', hand });
+      }
+    }
+
+    function release(hand, t, point) {
+      if (!hand.held) return;
+      hand.held = false;
+      to.up(hand.id, hand.frozen ?? point, { hand, t });
+      hand.frozen = null;
+    }
+
+    // Between two camera pictures hands and what they hold keep moving, so 30 camera pictures look like 60.
+    function glide(t) {
+      for (const hand of hands) {
+        hand.lost = t - hand.seen > GAP_MS;
+        if (hand.lost) continue;
+        // Without a new picture the guess goes back to where the hand was last seen.
+        const away = t - hand.seen;
+        const ahead = clamp(Math.min(away, 100 - away), 0, 50) / 1000;
+        hand.points = hand.steady.map((p) => ({ x: p.x + p.vx * ahead, y: p.y + p.vy * ahead }));
+        hand.point = mid(hand.points[4], hand.points[8]);
+        if (hand.held && !hand.frozen) to.move(hand.id, hand.point, { hand, t });
+      }
+    }
+
+    return {
+      track, glide,
+      get list() { return hands; },
+      // How far the fingers are closed: 0 open, 1 a pinch.
+      closed: (hand) => (hand.pinched ? 1 : clamp(1 - (hand.gap - fit.on) / 0.8, 0, 0.98)),
+      setFit(next) { fit = next ?? FIT; },
+      forget(t) { hands.forEach((h) => release(h, t, h.point)); hands = []; },
+    };
+  }
+
+  // Learns how your own pinch looks from three pinches: feed it the gap of every picture.
+  function createFit(count = 3) {
+    let open = 0;
+    let low = null;
+    const dips = [];
+    return (gap) => {
+      if (gap > open) open += (gap - open) * 0.3;
+      if (open > 0.5 && gap < open * 0.6) low = Math.min(low ?? gap, gap);
+      else if (low !== null && gap > low + 0.6 * (open - low)) { dips.push(low); low = null; }
+      if (dips.length < count) return { done: dips.length };
+      const closed = [...dips].sort((a, b) => a - b)[dips.length >> 1];
+      const on = clamp(closed + 0.3 * (open - closed), 0.2, 0.42);
+      return { done: dips.length, fit: { on, off: clamp(closed + 0.5 * (open - closed), on + 0.15, 0.7) } };
+    };
+  }
+
+  const api = { PALM, FIT, palmOf, curled, reachOf, createHands, createFit };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.AirPointer = api;
+})(globalThis);

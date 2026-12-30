@@ -2,6 +2,7 @@
 // A classic script, so index.html also works when opened straight from a folder.
 (function (root) {
   'use strict';
+  const { PALM, palmOf, curled, createHands } = typeof module !== 'undefined' ? require('./pointer.js') : root.AirPointer;
 
   // Positions are in a frame whose long edge is 1280, so notes do not depend on camera or window size.
   const LONG_EDGE = 1280;
@@ -11,24 +12,12 @@
   const PX_PER_NOTE = 29.64;
   const REMOVE_BELOW = 60;
 
-  // Gap between thumb and index as a share of the palm. Measured on 460 photos: 0.25 sees 90% of real
-  // pinches and takes 1% of open hands for one. A held pinch reads wider when the hand turns.
-  const PINCH_ON = 0.25;
-  const PINCH_OFF = 0.45;
-  const PINCH_WIDE = 0.8;
   const GRAB_END = 44;
   const GRAB_BODY = 26;
-  // Speeds are for a palm of 100 px, so a hand close to the camera plays the same as one further away.
-  const PALM = 100;
+  // Speeds are for a palm of 100, as in pointer.js.
   const MIN_SPEED = 260;
   const BOW_SPEED = 60;
   const REPLUCK_MS = 100;
-  const HAND_JUMP = 260;
-  const HAND_LOST_MS = 200;
-  const HOLDING_LOST_MS = 450;
-  const AFTER_PINCH_MS = 250;
-  const MAX_DELAY_MS = 40;
-  const TIPS = [4, 8, 12, 16, 20];
 
   const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const SCALES = {
@@ -40,7 +29,6 @@
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
   const lengthFor = (index) => SHORTEST + (NOTES - 1 - index) * PX_PER_NOTE;
 
@@ -86,29 +74,12 @@
     return clamp((dist(s.a, s.bend) + dist(s.bend, s.b)) / (dist(s.a, s.b) || 1), 1, 1.13);
   }
 
-  // A hand turned towards or away from the camera shows a short palm but keeps its width, and the reverse.
-  const palmOf = (h) => Math.max(dist(h[0], h[9]), 1.2 * dist(h[5], h[17])) || 1;
-  const curled = (h, tip) => (tip === 4 ? dist(h[4], h[17]) < dist(h[2], h[17]) : dist(h[tip], h[0]) < dist(h[tip - 2], h[0]));
-
-  // One Euro filter (Casiez, Roussel and Vogel, 2012): steady when slow, almost no lag when fast.
-  function follow(point, to, seconds, palm) {
-    const ease = (hz) => 1 - Math.exp(-2 * Math.PI * hz * seconds);
-    const turn = ease(3);
-    point.vx += ((to.x - point.x) / seconds - point.vx) * turn;
-    point.vy += ((to.y - point.y) / seconds - point.vy) * turn;
-    const step = ease(0.7 + 3 * Math.hypot(point.vx, point.vy) / palm);
-    point.x += (to.x - point.x) * step;
-    point.y += (to.y - point.y) * step;
-  }
-
   function createAir(emit = () => {}) {
     const strings = [];
-    let hands = [];
+    const held = new Map(); // pointer id → { p, from, pull, grip, off, draft }
     let scale = 'hirajoshi';
     let nextId = 1;
-    let nextHand = 1;
     let bowed = false;
-    let pulling = true;
 
     const length = (s) => dist(s.a, s.b);
     // A string with a `step` keeps that step of the scale whatever its length.
@@ -183,19 +154,21 @@
       }
     }
 
-    function grab(p) {
+    // What a pointer at p would take: an end first, else the middle. `reach` makes it easier for hands.
+    function grab(p, reach = 0) {
+      const [end, body] = [Math.max(GRAB_END, reach), Math.max(GRAB_BODY, reach * 0.6)];
       let best = null;
       for (const s of strings) {
         for (const part of ['a', 'b']) {
           const d = dist(p, s[part]);
-          if (d < GRAB_END && (!best || d < best.d)) best = { string: s, part, d };
+          if (d < end && (!best || d < best.d)) best = { string: s, part, d };
         }
       }
       if (best) return best;
       for (const s of strings) {
         const u = project(p, s.a, s.b);
         const d = dist(p, pointAt(s, u));
-        if (u > 0 && u < 1 && !s.bend && d < GRAB_BODY && (!best || d < best.d)) best = { string: s, part: 'bend', d };
+        if (u > 0 && u < 1 && !s.bend && d < body && (!best || d < best.d)) best = { string: s, part: 'bend', d };
       }
       return best;
     }
@@ -214,8 +187,8 @@
         const pulled = dist(s.bend, pointAt(s, along));
         s.bend = null;
         if (pulled > 6) play(s, clamp(pulled * 40, MIN_SPEED, 6000), along, t);
-      } else if (hands.some((h) => h.grip?.string === s)) {
-        return; // the other hand still holds it
+      } else if ([...held.values()].some((h) => h.grip?.string === s)) {
+        return; // another hand or finger still holds it
       } else if (length(s) < REMOVE_BELOW) {
         remove(s);
       } else {
@@ -223,117 +196,75 @@
       }
     }
 
-    function release(hand, t) {
-      const { grip } = hand;
-      hand.grip = null;
-      if (grip) drop(grip, t);
+    // What lights up under a pointer before it presses.
+    function targetAt(p, reach) {
+      const grip = grab(p, reach);
+      if (!grip) return null;
+      const { string: s, part } = grip;
+      return { key: `${s.id} ${part}`, line: part === 'bend' ? [s.a, s.b] : [s[part]] };
     }
 
-    function pinch(hand) {
-      if (!pulling) return;
-      hand.grip = grab(hand.point);
-      if (hand.grip) return;
-      const other = hands.find((h) => h !== hand && h.pinched && !h.grip);
-      if (!other) return;
-      const s = add(other.point, hand.point);
-      other.grip = { string: s, part: 'a' };
-      hand.grip = { string: s, part: 'b' };
-      emit({ type: 'pull', string: s });
-    }
-
-    // Which known hand is which found one: the pairing with the least total distance.
-    // Greedy pairing would swap two hands that pass each other.
-    function pair(found, t) {
-      const cost = ({ points, side }, hand) => {
-        const ahead = Math.min(t - hand.seen, 100) / 1000;
-        const wrist = hand.steady[0];
-        const d = Math.hypot(points[0].x - wrist.x - wrist.vx * ahead, points[0].y - wrist.y - wrist.vy * ahead);
-        const jump = Math.max(HAND_JUMP, 2.5 * hand.palm);
-        return Math.min(1, d / jump + (side && hand.side && side !== hand.side ? 0.4 : 0));
-      };
-      let best = { sum: Infinity, match: [] };
-      const options = [...hands, null];
-      for (const a of options) {
-        for (const b of found.length > 1 ? options : [null]) {
-          if (a && a === b) continue;
-          const costs = found.map((f, i) => ([a, b][i] ? cost(f, [a, b][i]) : 1));
-          const sum = costs.reduce((x, y) => x + y, 0);
-          if (sum < best.sum) best = { sum, match: [a, b].map((hand, i) => (costs[i] < 1 ? hand : null)) };
-        }
+    // A mouse, a finger on the screen or a pinching hand. `aim` is where it meant to press; `pull` is how far it has to
+    // move in an empty spot before it makes a string.
+    function down(id, p, { aim = p, reach = 0, pull = Infinity } = {}) {
+      const grip = grab(aim, reach);
+      const others = [...held.values()];
+      const me = { p, from: p, pull, grip, off: { x: 0, y: 0 }, draft: false };
+      const put = (h, string, part, q) => { h.grip = { string, part }; h.off = { x: string[part].x - q.x, y: string[part].y - q.y }; };
+      held.set(id, me);
+      if (grip) {
+        const at = grip.part === 'bend' ? pointAt(grip.string, project(aim, grip.string.a, grip.string.b)) : grip.string[grip.part];
+        me.off = { x: at.x - p.x, y: at.y - p.y };
+        return;
       }
-      return best.match;
-    }
-
-    // One camera frame: up to two hands, each { points: 21 in MediaPipe order, side }, seen at time t.
-    // `delay` is how many ms ago that was.
-    function track(found, t, delay = 0) {
-      const match = pair(found, t);
-      found.forEach(({ points, side, world }, i) => {
-        const palmNow = palmOf(points);
-        const gap = dist(points[4], points[8]) / palmNow;
-        const bent = TIPS.map((tip) => curled(points, tip));
-        let hand = match[i];
-        if (!hand) {
-          hand = {
-            id: nextHand++, side, world, seen: t, palm: palmNow, raw: points, points, gap, bent,
-            steady: points.map((p) => ({ x: p.x, y: p.y, vx: 0, vy: 0 })), marks: TIPS.map(() => new WeakMap()),
-            pinched: false, open: 0, quiet: 0, grip: null, point: mid(points[4], points[8]),
-          };
-          hands.push(hand);
-          emit({ type: 'new-hand', hand });
-          grip(hand, t);
-          return;
-        }
-        const dt = t - hand.seen;
-        if (dt <= 0) return;
-        const before = { raw: hand.raw, gap: hand.gap, bent: hand.bent };
-        hand.palm += (palmNow - hand.palm) * 0.3;
-        hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
-        Object.assign(hand, { raw: points, world, seen: t, gap, bent });
-        const wasPinched = hand.pinched;
-        grip(hand, t);
-        if (hand.pinched || wasPinched || t < hand.quiet || dt > 120) return;
-        // Thumb and index closing in to take hold of a string do not pluck it on the way.
-        const closing = gap < 0.65 && gap < before.gap - 0.05;
-        TIPS.forEach((tip, k) => {
-          if ((k < 2 && closing) || (bent[k] && before.bent[k])) return;
-          path(before.raw[tip], points[tip], dt, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
-        });
-      });
-
-      hands = hands.filter((hand) => {
-        if (t - hand.seen <= (hand.grip ? HOLDING_LOST_MS : HAND_LOST_MS)) return true;
-        release(hand, t);
-        emit({ type: 'lost-hand', hand });
-        return false;
-      });
-      glide(t);
-    }
-
-    // Closing needs one clear frame. Letting go needs three in a row or one that is wide open.
-    function grip(hand, t) {
-      const { steady, gap, pinched } = hand;
-      hand.open = gap > PINCH_OFF ? hand.open + 1 : 0;
-      hand.pinched = pinched ? hand.open < 3 && gap < PINCH_WIDE : gap < PINCH_ON;
-      hand.point = mid(steady[4], steady[8]);
-      if (hand.pinched && !pinched) {
-        emit({ type: 'pinch', hand });
-        pinch(hand);
-      } else if (pinched && !hand.pinched) {
-        hand.quiet = t + AFTER_PINCH_MS;
-        release(hand, t);
-        emit({ type: 'unpinch', hand });
+      const draft = others.find((h) => h.draft);
+      const other = others.find((h) => !h.grip);
+      if (draft) {
+        // Somebody is pulling a string with one hand: the second hand takes the loose end.
+        draft.draft = false;
+        draft.grip.string.a = { ...p };
+        tune(draft.grip.string);
+        put(me, draft.grip.string, 'a', p);
+      } else if (other) {
+        const s = add(other.p, p);
+        put(other, s, 'a', other.p);
+        put(me, s, 'b', p);
+        emit({ type: 'pull', string: s });
       }
     }
 
-    // Between two camera frames hands and what they hold keep moving, so 30 camera frames look like 60.
+    // True while it holds something.
+    function move(id, p) {
+      const h = held.get(id);
+      if (!h) return false;
+      h.p = p;
+      if (h.grip) { drag(h.grip, { x: p.x + h.off.x, y: p.y + h.off.y }); return true; }
+      if (dist(h.from, p) < h.pull) return false;
+      h.grip = { string: add(h.from, p), part: 'b' };
+      h.draft = true;
+      emit({ type: 'pull', string: h.grip.string });
+      return true;
+    }
+
+    function up(id, p, { t }) {
+      const h = held.get(id);
+      if (!h) return;
+      if (h.grip) move(id, p);
+      held.delete(id);
+      if (h.grip) drop(h.grip, t);
+    }
+
+    // In place of the strings, something else can take the hands: a mode, or a button on the screen.
+    let taker = null;
+    const mine = { down: (id, p, more) => down(id, p, { ...more, pull: more.hand.palm * 0.3 }), move, up };
+    const hands = createHands({
+      to: Object.fromEntries(['down', 'move', 'up'].map((what) => [what, (...all) => (taker ?? mine)[what](...all)])),
+      flick: path,
+      emit,
+    });
+
     function glide(t) {
-      for (const hand of hands) {
-        const ahead = clamp(t - hand.seen, 0, 50) / 1000;
-        hand.points = hand.steady.map((p) => ({ x: p.x + p.vx * ahead, y: p.y + p.vy * ahead }));
-        hand.point = mid(hand.points[4], hand.points[8]);
-        if (hand.grip) drag(hand.grip, hand.point);
-      }
+      hands.glide(t);
       for (const s of strings) {
         if (!s.bow || t - s.bow.t < 100) continue;
         s.bow = null;
@@ -343,8 +274,14 @@
 
     function clear() {
       strings.length = 0;
-      nextId = 1;
-      for (const hand of hands) Object.assign(hand, { grip: null, marks: TIPS.map(() => new WeakMap()) });
+      held.clear();
+    }
+
+    // The strings as plain values, for undo.
+    const save = () => strings.map(({ a, b, step }) => ({ a: { ...a }, b: { ...b }, step }));
+    function load(list) {
+      clear();
+      for (const { a, b, step } of list) add(a, b, step === undefined ? {} : { step });
     }
 
     function harp(width, height) {
@@ -359,12 +296,12 @@
     }
 
     return {
-      strings, add, remove, path, grab, drag, drop, track, glide, clear, harp, play,
-      get hands() { return hands; },
+      strings, add, remove, path, targetAt, drag, down, move, up, glide, clear, save, load, harp, play, mine,
+      track: hands.track, closed: hands.closed, setFit: hands.setFit, forgetHands: hands.forget,
+      get hands() { return hands.list; },
       setScale(name) { scale = name; strings.forEach(tune); },
       setBowed(on) { bowed = on; },
-      setPulling(on) { pulling = on; },
-      forgetHands(t) { hands.forEach((h) => release(h, t)); hands = []; },
+      setTaker(next) { taker = next; },
     };
   }
 
@@ -401,7 +338,7 @@
   }
 
   const api = {
-    LONG_EDGE, NOTES, REMOVE_BELOW, SCALES, noteOf, noteAt, noteFor, lengthFor, crossing, pointAt, bendRatio, palmOf, curled, createAir, pluck,
+    LONG_EDGE, NOTES, REMOVE_BELOW, SCALES, noteOf, noteAt, noteFor, lengthFor, crossing, pointAt, bendRatio, createAir, pluck,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.AirStrings = api;
