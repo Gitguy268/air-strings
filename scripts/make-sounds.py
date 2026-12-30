@@ -37,7 +37,7 @@ INSTRUMENTS = {
     "dan-tranh": (r"Dan Tranh/Normal/.*_f_", 1, STRING, 4),
     "strumstick": (r"Strumstick/Finger/.*vl2", 1, STRING, 4),
     "psaltery": (r"Psaltery.*/Pluck/", 1, STRING, 4),
-    "piano": (r"Steinway B/Sus/.*vl3", 0, STRING, 4),
+    "piano": (r"Steinway B/Sus/(?!.*_D2_).*vl3", 0, STRING, 4),  # its D2 has a flat lowest tone
     "fm-piano": (r"FM Piano/.*vl2", 0, STRING, 4),
     "vibraphone": (r"Vibraphone/Soft Mallets/.*v2", 1, (1,), 5),
     "marimba": (r"Struck Idiophones/Marimba/.*med", 1, (1,), 2.5),

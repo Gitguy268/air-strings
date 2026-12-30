@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Air strings: play strings in mid-air</title>
-<meta name="description" content="Pull strings out of the air with your hands and play them in front of your webcam. Runs in the browser, no samples, no upload.">
-<meta name="theme-color" content="#1d3761">
+<meta name="description" content="Pull strings out of the air with your hands and play them in front of your webcam. 14 instruments, four looks. Runs in the browser, nothing is uploaded.">
+<meta name="theme-color" content="#1c4642">
 <meta property="og:title" content="Air strings">
 <meta property="og:description" content="Pull strings out of the air with your hands and play them.">
 <meta property="og:image" content="https://gitguy268.github.io/air-strings/docs/screenshot.png">
@@ -13,7 +13,8 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-mode="start">
+<body data-mode="start" data-look="real">
+<video id="video" playsinline muted></video>
 <canvas id="stage" tabindex="0" aria-label="Strings. Keys 1 to 9 and 0 play the first ten from left to right."></canvas>
 
 <main id="intro">
@@ -26,26 +27,40 @@
   <p class="small">Your camera picture stays on this device. The first start downloads about 11 MB for hand tracking.</p>
 </main>
 
-<div id="dock">
 <p id="status" role="status"></p>
+<output id="meter" hidden></output>
+
 <div id="controls" role="toolbar" aria-label="Instrument">
+  <button id="knob" aria-label="Next sound"></button>
+  <label>Sound <select id="sound"></select></label>
   <button id="harp">Harp</button>
-  <button id="clear">Clear</button>
-  <label>Scale
-    <select id="scale">
-      <option value="hirajoshi">Hirajoshi</option>
-      <option value="major">Major</option>
-      <option value="minor">Minor</option>
-      <option value="suspended">Suspended</option>
-    </select>
-  </label>
-  <button id="record" aria-pressed="false">Record</button>
-  <button id="camera">Turn camera on</button>
-</div>
+  <button id="camera" aria-pressed="false">Camera</button>
+  <button id="more" aria-expanded="false" aria-controls="extra">More</button>
+  <div id="extra">
+    <label>Scale
+      <select id="scale">
+        <option value="hirajoshi">Hirajoshi</option>
+        <option value="major">Major</option>
+        <option value="minor">Minor</option>
+        <option value="suspended">Suspended</option>
+      </select>
+    </label>
+    <label>Look
+      <select id="look">
+        <option value="real">Real strings</option>
+        <option value="songbook">Songbook</option>
+        <option value="hifi">Hi-fi</option>
+        <option value="video">Video</option>
+      </select>
+    </label>
+    <button id="clear">Clear</button>
+    <button id="record" aria-pressed="false">Record</button>
+  </div>
 </div>
 
-<video id="video" playsinline muted hidden></video>
 <script src="strings.js"></script>
+<script src="sounds.js"></script>
+<script src="tracker.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

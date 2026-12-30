@@ -8,4 +8,12 @@ This project is not affiliated with yurii17k.
 Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
-- Anybody (fonts/anybody.woff2) by The Anybody Project Authors: SIL Open Font License 1.1, see fonts/OFL.txt.
+- Anybody (fonts/anybody.woff2) by The Anybody Project Authors: SIL Open Font License 1.1, see
+  fonts/OFL-anybody.txt.
+- Goudy Bookletter 1911 (fonts/goudy-bookletter-1911.woff2, fewer characters than the original) by Barry
+  Schwartz: SIL Open Font License 1.1, see fonts/OFL-goudy-bookletter-1911.txt.
+- The recordings in sounds/ come from the Versilian Community Sample Library by Versilian Studios and
+  contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
+
+Ideas, no code:
+- The One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel (CHI 2012).

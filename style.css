@@ -5,95 +5,228 @@
   font-stretch: 50% 150%;
   font-display: block;
 }
+@font-face {
+  font-family: 'Goudy Bookletter 1911';
+  src: url(fonts/goudy-bookletter-1911.woff2) format('woff2');
+  font-display: block;
+}
 
-:root {
-  --sky: #1d3761;
-  --ink: #14263b;
-  --paper: #f7fbfd;
-  --bone: #e8301a;
-  font: 500 16px/1.5 Anybody, system-ui, sans-serif;
-  color: var(--paper);
-  background: var(--sky);
+/* Real strings: the plush lining of an instrument case, nickel fittings. */
+body {
+  --page: #1c4642;
+  --text: #eef2ee;
+  --bar: #163935;
+  --line: #4d726d;
+  --main: #d9dfdd;
+  --main-text: #14312e;
+  --focus: #f2c94c;
+  --on: #b3352c;
+  --corner: 3px;
+  --face: Anybody, system-ui, sans-serif;
+  --title: 600 clamp(2.5rem, 4.9vw, 3.9rem)/1 var(--face);
+}
+body[data-look=songbook] {
+  --page: #e2e6da;
+  --text: #202b57;
+  --bar: #e2e6da;
+  --line: #202b57;
+  --main: #202b57;
+  --main-text: #f1f4ea;
+  --focus: #b8860b;
+  --on: #202b57;
+  --corner: 0;
+  --face: 'Goudy Bookletter 1911', Georgia, serif;
+  --title: 400 clamp(3rem, 7.4vw, 5.6rem)/0.95 var(--face);
+}
+body[data-look=hifi] {
+  --page: #282b2d;
+  --text: #e4e7e4;
+  --bar: #3a3e41;
+  --line: #6d7376;
+  --main: #c9cecf;
+  --main-text: #1d2022;
+  --focus: #f0a53a;
+  --on: #a5491a;
+  --corner: 2px;
+}
+body[data-look=video] {
+  --page: #234272;
+  --text: #f7fbfd;
+  --bar: #14263b;
+  --line: #5a7699;
+  --main: #ffdf5a;
+  --main-text: #14263b;
+  --focus: #ffdf5a;
+  --on: #e8301a;
+  --corner: 4px;
 }
 
 * { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  font: 500 1rem/1.5 var(--face);
+  color: var(--text);
+  background: var(--page);
+  -webkit-text-size-adjust: 100%;
+}
+body[data-look=songbook] { font-size: 1.2rem; font-weight: 400; line-height: 1.4; }
 
+#video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+/* Not display: none, which makes some phones pause the camera. */
+body:not([data-mode=camera]) #video { opacity: 0; }
+[data-look=songbook] #video { filter: grayscale(1); opacity: 0.38; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
-#stage:focus-visible { box-shadow: inset 0 0 0 3px #ffdf5a; }
+#stage:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
 
 #intro {
   position: fixed;
-  right: max(4vw, env(safe-area-inset-right));
-  bottom: max(5vh, env(safe-area-inset-bottom));
-  width: min(31rem, 92vw);
+  right: max(3vw, env(safe-area-inset-right));
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  width: min(34rem, 92vw);
   pointer-events: none;
 }
 #intro button { pointer-events: auto; }
 body:not([data-mode=start]) #intro { display: none; }
 
 h1 {
-  font-size: clamp(2.2rem, 4.1vw, 3.5rem);
-  font-weight: 850;
+  font: var(--title);
   font-stretch: 150%;
-  line-height: 1;
   letter-spacing: -0.02em;
   white-space: nowrap;
-  margin-bottom: 1rem;
+  margin-bottom: 0.9rem;
   animation: pulled 1.1s cubic-bezier(0.2, 1.7, 0.35, 1) both;
 }
 @keyframes pulled { from { font-stretch: 50%; } }
 
-.choices { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.25rem 0; }
-.small { font-size: 0.85rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0; }
+.small { font-size: 0.85em; }
 
 button, select {
   font: inherit;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2px solid var(--paper);
-  border-radius: 4px;
-  padding: 0.45rem 0.9rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--corner);
+  padding: 0.3rem 0.85rem;
   min-height: 44px;
   cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
 }
-button:hover, select:hover { background: #dcecf5; }
+select { padding-right: 0.4rem; max-width: 12.5rem; }
+option, optgroup { color: #111; background: #fff; }
+button:hover, select:hover { border-color: currentColor; }
 button:active { translate: 0 1px; }
-button:focus-visible, select:focus-visible { outline: 3px solid #ffdf5a; outline-offset: 2px; }
+:is(button, select):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 button:disabled { opacity: 0.55; cursor: default; }
-.primary { background: #ffdf5a; border-color: #ffdf5a; font-weight: 700; }
-.primary:hover { background: #ffe98f; }
-[aria-pressed=true] { background: var(--bone); border-color: var(--bone); color: #fff; }
-[aria-pressed=true]:hover { background: #c92713; }
+.primary { background: var(--main); border-color: var(--main); color: var(--main-text); font-weight: 650; }
+#camera[aria-pressed=true] { background: var(--main); border-color: var(--main); color: var(--main-text); }
+#record[aria-pressed=true] { background: var(--on); border-color: var(--on); color: #fff; }
 
-#dock {
+#controls {
   position: fixed;
-  left: max(1rem, env(safe-area-inset-left));
-  bottom: max(1rem, env(safe-area-inset-bottom));
-  max-width: calc(100vw - 2rem);
-  display: grid;
-  justify-items: start;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
   gap: 0.6rem;
-  pointer-events: none;
+  padding: 0.5rem max(1rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--bar);
 }
-#dock button, #dock label { pointer-events: auto; }
-#controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-#controls label { color: var(--ink); background: var(--paper); border: 2px solid var(--paper); border-radius: 4px; padding-left: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
-#controls label select { border: 0; min-height: 40px; }
+#controls label { display: flex; align-items: center; gap: 0.5rem; }
+#extra { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; }
+#more { display: none; }
 body[data-mode=start] #controls { display: none; }
 
+[data-look=songbook] #controls { border-top: 3px double var(--line); }
+[data-look=songbook] :is(#controls button, #controls select):not([aria-pressed=true]) { border-color: transparent; border-bottom-color: var(--line); }
+
+/* A row of real hardware: brushed faceplate, turned knob, keys that go down. */
+#knob { display: none; }
+[data-look=hifi] #controls {
+  background: repeating-linear-gradient(90deg, #ffffff08 0 1px, #0000 1px 3px, #0000000d 3px 4px) var(--bar);
+  border-top: 1px solid #565b5e;
+  font-stretch: 125%;
+  font-size: 0.9rem;
+}
+[data-look=hifi] :is(#controls button:not(#knob), #controls select) {
+  background: #24282a;
+  border-color: #15181a;
+  border-bottom-color: #5c6164;
+}
+[data-look=hifi] #controls button:active { background: #1b1e20; }
+[data-look=hifi] #controls #camera[aria-pressed=true] { background: var(--main); }
+[data-look=hifi] #controls #record[aria-pressed=true] { background: var(--on); }
+[data-look=hifi] #knob {
+  display: block;
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  margin: -6px 0.3rem -6px 0;
+  border: 1px solid #111;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, #dadedf, #878d90 12%, #dfe3e4 25%, #7d8386 40%, #d5d9da 52%, #858b8e 66%, #e3e6e7 78%, #8a9093 90%, #dadedf);
+  rotate: var(--turn);
+  transition: rotate 0.18s;
+}
+#knob::after { content: ''; position: absolute; left: calc(50% - 1.5px); top: 4px; width: 3px; height: 15px; background: #b4430f; }
+
 #status {
-  max-width: 32rem;
-  color: var(--ink);
-  background: var(--paper);
-  border-left: 4px solid var(--bone);
+  position: fixed;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: calc(4.6rem + env(safe-area-inset-bottom));
+  max-width: min(32rem, calc(100vw - 2rem));
+  color: var(--main-text);
+  background: var(--main);
+  border-radius: var(--corner);
   padding: 0.5rem 0.9rem;
+  pointer-events: none;
 }
 #status:empty { display: none; }
-body[data-mode=start] #dock { bottom: auto; top: 1rem; z-index: 1; }
+body[data-mode=start] #status { bottom: auto; top: max(1rem, env(safe-area-inset-top)); z-index: 1; }
 
-@media (max-width: 640px) {
-  #intro { right: 4vw; }
-  #controls > * { flex: 1 1 auto; }
+#meter:empty { display: none; }
+#meter {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 0.5rem;
+  padding: 0.4rem 0.6rem;
+  font: 13px/1.4 system-ui, sans-serif;
+  color: #fff;
+  background: #000c;
+  white-space: pre-line;
+  pointer-events: none;
+}
+
+@media (max-width: 1180px) {
+  #controls { justify-content: space-between; }
+  #more { display: block; }
+  #extra {
+    display: none;
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.8rem;
+    background: var(--bar);
+  }
+  #extra label { justify-content: space-between; }
+  #more[aria-expanded=true] + #extra { display: flex; }
+}
+@media (max-width: 560px) {
+  #controls { gap: 0.4rem; padding-inline: 0.6rem; }
+  #controls > label { font-size: 0; gap: 0; flex: 0 1 9.2rem; min-width: 0; }
+  #controls > label select { font-size: 1rem; width: 100%; }
+  #controls > button:not(#knob) { padding-inline: 0.6rem; }
+  [data-look=hifi] #knob { display: none; }
+  [data-look=hifi] #controls { font-stretch: 100%; }
+  #intro { left: 0; right: 0; bottom: 0; width: auto; padding: 1.1rem 1.2rem max(1.4rem, env(safe-area-inset-bottom)); background: var(--page); }
+}
+@media (max-height: 480px) {
+  #intro { padding: 0.6rem 0.8rem; bottom: 0; width: 24rem; background: var(--page); }
+  h1 { font-size: 2.2rem; margin-bottom: 0.4rem; }
+  .choices { margin: 0.6rem 0; }
 }
 @media (prefers-reduced-motion: reduce) { h1 { animation: none; } }

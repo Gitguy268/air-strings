@@ -22,11 +22,11 @@
   const PALM = 100;
   const MIN_SPEED = 260;
   const BOW_SPEED = 60;
-  const REPLUCK_MS = 60;
+  const REPLUCK_MS = 100;
   const HAND_JUMP = 260;
   const HAND_LOST_MS = 200;
   const HOLDING_LOST_MS = 450;
-  const AFTER_PINCH_MS = 150;
+  const AFTER_PINCH_MS = 250;
   const MAX_DELAY_MS = 40;
   const TIPS = [4, 8, 12, 16, 20];
 
