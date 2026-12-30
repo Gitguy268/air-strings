@@ -14,6 +14,8 @@
   const GAP_MS = 150; // longer without a picture than this counts as out of sight
   const SURE_MS = 150; // a hand must be in view this long before it can press
   const AFTER_PINCH_MS = 250;
+  const RUSH = 7; // palms per second: a hand this fast is swinging or waving, and its blurred fingers look closed
+  const LET_GO = 0.3; // fingers that opened this much since they were closed let go, also when they never open wide
   const MAX_DELAY_MS = 40;
   const TIPS = [4, 8, 12, 16, 20];
 
@@ -82,7 +84,7 @@
         if (!hand) {
           hand = {
             id: nextId++, side, world, seen: t, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
-            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: 0, quiet: 0, trace: [], point: mid(points[4], points[8]),
+            pinched: gap < fit.off, low: gap, armed: false, held: false, frozen: null, open: 0, quiet: 0, trace: [], point: mid(points[4], points[8]),
           };
           hands.push(hand);
           emit({ type: 'new-hand', hand });
@@ -129,7 +131,7 @@
       let i = trace.length - 1;
       while (i > 0 && now.t - trace[i - 1].t < 250 && (trace[i - 1].gap - trace[i].gap) * way > -0.02) i--;
       // A hand on the move means to be where it is now.
-      return dist(trace[i].point, now.point) < 0.5 * hand.palm ? trace[i].point : now.point;
+      return dist(trace[i].point, now.point) < 0.7 * hand.palm ? trace[i].point : now.point;
     }
 
     function grip(hand, t) {
@@ -137,13 +139,12 @@
       hand.point = mid(steady[4], steady[8]);
       trace.push({ t, gap, point: hand.point });
       while (t - trace[0].t > 350) trace.shift();
-      hand.open = gap > fit.off ? hand.open + (gap > fit.off + 0.15 ? 2 : 1) : 0;
+      hand.low = hand.pinched ? Math.min(hand.low, gap) : gap;
+      const off = hand.pinched ? Math.min(fit.off, Math.max(hand.low + LET_GO, fit.on + 0.05)) : fit.off;
+      hand.open = gap > off ? hand.open + (gap > off + 0.15 ? 2 : 1) : 0;
       if (!hand.open) hand.frozen = null;
-      const last = trace.at(-2);
-      // Fingers that close fast are nearly there: count the pinch a little early.
-      const soon = last ? gap + Math.min(0, (gap - last.gap) / (t - last.t)) * 30 : gap;
       // Letting go needs one picture that is wide open, three that are clearly open or five that are a little open.
-      const pinched = hand.pinched ? hand.open < 5 && gap < WIDE : gap < fit.on || (gap < fit.on * 1.5 && soon < fit.on * 0.6);
+      const pinched = hand.pinched ? hand.open < 5 && gap < WIDE : gap < fit.on && Math.hypot(steady[5].vx, steady[5].vy) < RUSH * hand.palm;
       if (!pinched && !hand.pinched) hand.armed ||= t - hand.since >= SURE_MS;
       if (pinched === hand.pinched) return;
       hand.pinched = pinched;
