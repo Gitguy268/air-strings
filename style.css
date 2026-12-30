@@ -238,8 +238,8 @@ body[data-mode=start] #status { bottom: auto; top: max(1rem, env(safe-area-inset
 #meter:empty { display: none; }
 #meter {
   position: fixed;
-  top: max(0.5rem, env(safe-area-inset-top));
-  left: 0.5rem;
+  left: max(0.5rem, env(safe-area-inset-left));
+  max-width: calc(100vw - 1rem);
   padding: 0.4rem 0.6rem;
   font: 13px/1.4 system-ui, sans-serif;
   color: #fff;
