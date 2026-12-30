@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0 (unreleased)
+## 4.0.0 (2026-12-30)
 
 - One pinch does everything, in every mode and with one hand: take, pull, draw, move and press buttons.
 - A very small network recognises the pinch, trained on recorded hands. It sees far fewer pinches that are not there while you talk, wave or swing.
