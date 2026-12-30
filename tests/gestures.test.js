@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createAir } = require('../strings.js');
-const { isFist, isPointing, isOpen, isHeart, createHold, createTurning, createClap } = require('../gestures.js');
+const { isFist, isPointing, isOpen, isHeart, createHold, createTurning, createClap, createBeat } = require('../gestures.js');
 const { hand, seeded } = require('./hand.js');
 
 const share = (options, is) => {
@@ -84,4 +84,21 @@ test('a clap counts once, also when the tracker loses a hand, and moving apart d
   assert.equal(run(closing, 14), 1);
   assert.equal(run((i) => 200 + 40 * i), 0);
   assert.equal(run((i) => 500 - 8 * i), 0, 'slowly closing is not a clap');
+});
+
+test('every downstroke is one beat, at the right tempo, and a still hand gives none', () => {
+  const random = seeded(21);
+  const beat = createBeat();
+  const found = [];
+  for (let i = 0; i < 240; i++) {
+    const t = i * 1000 / 30;
+    const y = 300 + 55 * Math.sin(2 * Math.PI * t / 600) + (random() - 0.5) * 4; // 100 beats per minute
+    const seconds = beat(y, t, 100);
+    if (seconds) found.push(seconds);
+  }
+  assert.ok(Math.abs(found.length - 13) <= 1, `${found.length} beats`);
+  const gaps = found.slice(1);
+  assert.ok(gaps.every((s) => s > 0.5 && s < 0.7), gaps.join(' '));
+  const still = createBeat();
+  for (let i = 0; i < 300; i++) assert.equal(still(300 + (random() - 0.5) * 5, i * 33, 100), 0);
 });

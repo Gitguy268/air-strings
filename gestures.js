@@ -76,7 +76,27 @@
     };
   }
 
-  const api = { centreOf, isFist, isPointing, isOpen, isHeart, createHold, createTurning, createClap };
+  // A conductor's beat: the hand falls and stops. Returns the seconds since the last beat, or 0 when there is none.
+  function createBeat() {
+    let top = null;
+    let low = null;
+    let last = -Infinity;
+    return (y, t, palm) => {
+      if (top === null || y < top) { top = y; low = y; }
+      if (y > low) { low = y; return 0; }
+      // It counts as soon as the hand has clearly come up again a little, so the note is not late.
+      if (low - y < 0.05 * palm) return 0;
+      const fell = low - top;
+      top = y;
+      low = y;
+      if (fell < 0.45 * palm || t - last < 180) return 0;
+      const seconds = (t - last) / 1000;
+      last = t;
+      return Math.min(seconds, 2);
+    };
+  }
+
+  const api = { centreOf, isFist, isPointing, isOpen, isHeart, createHold, createTurning, createClap, createBeat };
   if (typeof module !== 'undefined') module.exports = api;
   else root.AirGestures = api;
 })(globalThis);
