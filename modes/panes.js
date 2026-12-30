@@ -173,7 +173,7 @@ AirModes.panes = (kit) => {
   let live = null; // the strip between two hands: { faces, effect, note }
   let whole = null; // an effect over the whole picture
   let next = 0;
-  let holders = new Map(); // hand id or pointer id → { point, from, pane | photo | pending, … }
+  let holders = new Map(); // pointer id → { point, from, pull, and pane, photo, drawn (a new pane) or strip }
   let shapes = []; // the last half second of the strip, because it collapses while the fingers close
   let clap = createClap();
   let fingers = { count: 2, want: 2, since: 0 };
@@ -212,19 +212,23 @@ AirModes.panes = (kit) => {
     return pane;
   }
 
-  // A pinching hand or a mouse button takes hold of what is there.
-  function take(id, point, now, hand = null) {
-    const holder = { id, point: { ...point }, from: { ...point }, hand, at: now };
-    const pane = panes.findLast((p) => within(point, p.at));
-    const photo = photos.findLast((p) => Math.abs(point.x - p.x) < p.size / 2 && Math.abs(point.y - p.y) < p.size / 2 * p.shape);
-    if (photo) holder.photo = photo;
-    else if (pane) holder.pane = pane;
-    else holder.pending = kit.camera ? snapshot() : null;
-    holders.set(id, holder);
-    return holder;
+  const outline = (thing) => {
+    if (thing.at) return thing.at;
+    const [w, h] = [thing.size / 2, thing.size / 2 * thing.shape];
+    return [[-w, -h], [w, -h], [w, h], [-w, h]].map(([x, y]) => ({ x: thing.x + x, y: thing.y + y }));
+  };
+  // The photo or pane under a point; photos lie on top.
+  function find(point, reach = 0) {
+    const under = (list) => list.findLast((thing) => within(point, outline(thing)))
+      ?? list.findLast((thing) => outline(thing).some((c) => dist(c, point) < reach));
+    return under(photos) ?? under(panes);
+  }
+  function targetAt(point, reach) {
+    const thing = find(point, reach);
+    return thing ? { line: outline(thing), closed: true } : null;
   }
 
-  // The camera picture of the moment of the pinch, mirrored like on the screen.
+  // The camera picture of this moment, mirrored like on the screen.
   function snapshot() {
     const picture = document.createElement('canvas');
     const scale = Math.min(1, 960 / kit.video.videoWidth);
@@ -236,11 +240,14 @@ AirModes.panes = (kit) => {
     return picture;
   }
 
-  function move(holder, point, now) {
+  function move(holder, point) {
     const before = holder.point;
     holder.point = { ...point };
-    const { pane, photo } = holder;
-    if (pane) {
+    const { pane, photo, drawn } = holder;
+    if (drawn) {
+      const { from } = holder;
+      drawn.at = [from, { x: point.x, y: from.y }, point, { x: from.x, y: point.y }].map((c) => ({ ...c }));
+    } else if (pane) {
       const other = [...holders.values()].find((h) => h !== holder && h.pane === pane);
       if (!other) {
         for (const c of pane.at) { c.x += point.x - before.x; c.y += point.y - before.y; }
@@ -261,28 +268,28 @@ AirModes.panes = (kit) => {
       if (areaOf(pane.at) > kit.width * kit.height * 0.85) {
         whole = { effect: pane.effect };
         drop(pane);
-        kit.tell('It fills the picture. Clap for the next effect, wipe to clear it.', true);
+        kit.tell('It fills the picture. Pick another effect at the top, or undo it.', true);
       }
     } else if (photo) {
       photo.x += point.x - before.x;
       photo.y += point.y - before.y;
-      if (holder.growing) photo.size = Math.max(90, Math.min(kit.width * 0.7, 1.5 * dist(holder.from, point) + 60));
-    } else if (holder.pending && dist(point, holder.from) > (holder.hand ? 0.45 * holder.hand.palm : 14) && now - holder.at > 120) {
-      const picture = holder.pending;
-      holder.pending = null;
-      holder.growing = true;
-      holder.photo = {
-        picture, x: point.x, y: point.y, size: 90, shape: picture.height / picture.width, vx: 0, vy: 0, turn: (Math.random() - 0.5) * 0.24,
-      };
-      photos.push(holder.photo);
-      if (photos.length > MOST) photos.shift();
-      kit.play(kit.step(14 + photos.length % 5), point, 0.4);
+    } else if (!holder.idle && dist(point, holder.from) > holder.pull) {
+      holder.strip = null;
+      holder.drawn = { at: [0, 1, 2, 3].map(() => ({ ...holder.from })), effect: next, vx: 0, vy: 0, hitAt: -Infinity, inside: new Set() };
+      panes.push(holder.drawn);
+      if (panes.length > MOST) panes.shift();
     }
   }
 
   function letGo(id, now, speed = { vx: 0, vy: 0 }) {
     const holder = holders.get(id);
     holders.delete(id);
+    if (holder?.drawn) {
+      if (spanOf(holder.drawn.at) < REMOVE_BELOW) return drop(holder.drawn);
+      ring(holder.drawn, now, 0.7);
+      nextEffect();
+      return kit.understood();
+    }
     const thing = holder?.pane ?? holder?.photo;
     if (!thing || [...holders.values()].some((h) => h.pane === thing || h.photo === thing)) return;
     if (holder.pane && spanOf(thing.at) < REMOVE_BELOW) return drop(thing);
@@ -304,34 +311,23 @@ AirModes.panes = (kit) => {
 
   // --- Hands -------------------------------------------------------------------------
 
-  function onEvent({ type, hand }) {
-    const now = performance.now();
-    if (type === 'pinch') {
-      const other = [...holders.values()].find((h) => h.hand && h.hand !== hand && now - h.at < 450 && !h.pane && !h.growing);
-      // Two hands that pinch together leave the strip in the air, at the size it had before the fingers closed.
-      const best = shapes.filter((s) => now - s.t < 700).reduce((a, b) => (!a || b.area > a.area ? b : a), null);
-      if (other && best) {
-        shapes = [];
-        const to = middle([hand.point, other.point]);
-        const from = middle([best.hands[0], best.hands[1]]);
-        best.faces.forEach((face, i) => {
-          leave(face.map((p) => ({ x: p.x + to.x - from.x, y: p.y + to.y - from.y })), (best.effect + i) % EFFECTS.length, now);
-        });
-        other.pending = null;
-        holders.set(hand.id, { id: hand.id, point: { ...hand.point }, from: { ...hand.point }, hand, at: now });
-        return;
-      }
-      take(hand.id, hand.point, now, hand);
-    } else if (type === 'unpinch' || type === 'lost-hand') {
-      if (!holders.has(hand.id)) return;
-      const { vx, vy } = hand.steady[8];
-      letGo(hand.id, now, type === 'unpinch' ? { vx, vy } : undefined);
-    }
+  // Two hands that pinch while a strip hangs between them leave it in the air, at the size it had before the fingers closed.
+  function leaveStrip(me, now) {
+    const other = [...holders.values()].find((h) => h !== me && h.strip);
+    if (!other) return;
+    const { strip } = other;
+    const to = middle([me.point, other.point]);
+    const from = middle(strip.hands);
+    strip.faces.forEach((face, i) => {
+      leave(face.map((p) => ({ x: p.x + to.x - from.x, y: p.y + to.y - from.y })), (strip.effect + i) % EFFECTS.length, now);
+    });
+    for (const h of [me, other]) Object.assign(h, { strip: null, idle: true });
+    shapes = [];
   }
 
   function track(hands, t) {
     const now = performance.now();
-    if (clap(hands, t)) {
+    if (kit.shortcuts && clap(hands, t)) {
       if (whole) whole.effect = (whole.effect + 1) % EFFECTS.length;
       nextEffect();
       kit.tell(`Effect: ${EFFECTS[whole ? whole.effect : next]}`, true);
@@ -341,7 +337,7 @@ AirModes.panes = (kit) => {
     strip(hands, now);
     for (const hand of hands) {
       if (hand.pinched) { sweeps.delete(hand.id); continue; }
-      sweep(hand, t, now);
+      if (kit.shortcuts) sweep(hand, t, now);
       flick(hand, hand.points[8], Math.hypot(hand.steady[8].vx, hand.steady[8].vy) * 100 / hand.palm, now);
     }
   }
@@ -355,6 +351,7 @@ AirModes.panes = (kit) => {
     if (!start) return sweeps.set(hand.id, { x: wrist.x, way: Math.sign(wrist.vx) });
     if (Math.abs(wrist.x - start.x) < kit.width * 0.42 || now - lastClear < 1000 || !(panes.length || photos.length || whole)) return;
     lastClear = now;
+    kit.remember();
     panes.forEach((p, i) => kit.play(kit.step(20 - i), middle(p.at), 0.3, i * 0.04));
     clear();
   }
@@ -394,47 +391,57 @@ AirModes.panes = (kit) => {
     live.faces = faces;
   }
 
-  // --- Mouse and touch ---------------------------------------------------------------
+  // --- Hands, mouse and touch ----------------------------------------------------------
 
   function pointer(type, p, e) {
     const now = performance.now();
     const id = `pointer ${e.pointerId}`;
     const holder = holders.get(id);
     if (type === 'down') {
-      const held = take(id, p, now);
-      held.pending = null;
-      if (held.pane || held.photo) return;
-      held.drawn = leaveCorner(p);
+      const thing = find(e.aim ?? p, e.reach);
+      const me = { point: { ...p }, from: { ...p }, pull: e.hand ? 0.3 * e.hand.palm : 4, pane: thing?.at ? thing : null, photo: thing && !thing.at ? thing : null };
+      holders.set(id, me);
+      if (thing) Object.assign(thing, { vx: 0, vy: 0 });
+      if (thing || !e.hand) return;
+      me.strip = shapes.filter((s) => now - s.t < 700).reduce((a, b) => (!a || b.area > a.area ? b : a), null);
+      leaveStrip(me, now);
     } else if (type === 'move') {
-      if (holder?.drawn) {
-        const { from, drawn } = holder;
-        drawn.at = [from, { x: p.x, y: from.y }, p, { x: from.x, y: p.y }].map((c) => ({ ...c }));
-        holder.point = { ...p };
-      } else if (holder) {
-        holder.speed = { vx: (p.x - holder.point.x) / Math.max(1, e.timeStamp - (holder.t ?? 0)) * 1000, vy: (p.y - holder.point.y) / Math.max(1, e.timeStamp - (holder.t ?? 0)) * 1000 };
-        holder.t = e.timeStamp;
-        move(holder, p, now);
-      } else {
-        flick({ id }, p, 1200, now);
-      }
-    } else if (holder?.drawn) {
-      holders.delete(id);
-      if (spanOf(holder.drawn.at) < REMOVE_BELOW) drop(holder.drawn);
-      else { ring(holder.drawn, now, 0.7); nextEffect(); kit.understood(); }
+      if (!holder) return flick({ id }, p, 1200, now);
+      const took = Math.max(1, e.timeStamp - (holder.t ?? 0));
+      holder.speed = { vx: (p.x - holder.point.x) / took * 1000, vy: (p.y - holder.point.y) / took * 1000 };
+      holder.t = e.timeStamp;
+      move(holder, p);
     } else if (holder) {
-      letGo(id, now, holder.speed);
+      move(holder, p);
+      const tip = e.hand?.steady[8];
+      letGo(id, now, tip ? { vx: tip.vx, vy: tip.vy } : holder.speed);
     }
   }
-  function leaveCorner(p) {
-    const pane = { at: [0, 1, 2, 3].map(() => ({ ...p })), effect: next, vx: 0, vy: 0, hitAt: -Infinity, inside: new Set() };
-    panes.push(pane);
-    return pane;
+
+  // The hand that pressed the button is out of the picture by then.
+  let counting = null;
+  function takePhoto() {
+    if (!kit.camera || counting) return;
+    let left = 3;
+    const tick = () => {
+      if (left) { kit.tell(`Photo in ${left--}`); return; }
+      clearInterval(counting);
+      counting = null;
+      kit.remember();
+      const picture = snapshot();
+      const i = photos.length;
+      photos.push({ picture, x: kit.width * (0.3 + 0.2 * (i % 3)), y: kit.floor * (0.42 + 0.14 * (i % 2)), size: Math.min(300, kit.width * 0.4), shape: picture.height / picture.width, vx: 0, vy: 0, turn: (Math.random() - 0.5) * 0.24 });
+      if (photos.length > MOST) photos.shift();
+      kit.play(kit.step(14 + i % 5), photos.at(-1), 0.4);
+      kit.tell('Pinch the photo to move it.', true);
+    };
+    counting = setInterval(tick, 1000);
+    tick();
   }
 
   // --- Drawing -------------------------------------------------------------------------
 
   function drift(now, dt) {
-    for (const holder of holders.values()) if (holder.hand) move(holder, holder.hand.point, now);
     const slow = Math.exp(-dt / 900);
     for (const thing of [...panes, ...photos]) {
       if (!thing.vx && !thing.vy) continue;
@@ -475,7 +482,8 @@ AirModes.panes = (kit) => {
     if (!kit.camera) { drawEmpty(g); return; }
     const common = frameOf(kit);
     newPicture(now, common);
-    const dirty = panes.length || live?.faces || whole;
+    const waiting = [...holders.values()].find((h) => h.strip)?.strip; // one hand has pinched, the other not yet
+    const dirty = panes.length || live?.faces || whole || waiting;
     if (dirty) {
       gpu.wipe(kit.stage.width, kit.stage.height);
       const shared = { ...common, camera, glyphs, past, layer: secondAgo(now), time: kit.calm.matches ? 0 : now / 1000, ink: rgb(kit.look.ink.length === 4 ? '#ffffff' : kit.look.ink) };
@@ -490,6 +498,7 @@ AirModes.panes = (kit) => {
       if (whole) gpu.run(paint, { ...shared, whole: true, effect: whole.effect, strength: 0, corner: new Array(8).fill(0) }, { blend: true });
       for (const pane of panes) one(pane.at, pane.effect, Math.exp((pane.hitAt - now) / 250));
       live?.faces?.forEach((face, i) => one(face, (next + i) % EFFECTS.length));
+      if (waiting) waiting.faces.forEach((face, i) => one(face, (waiting.effect + i) % EFFECTS.length));
       g.drawImage(canvas, 0, 0, kit.width, kit.height);
     }
   }
@@ -528,7 +537,7 @@ AirModes.panes = (kit) => {
 
   // All photos in one picture, at the size they were taken.
   function savePhotos() {
-    if (!photos.length) return kit.tell('Pinch with one hand and pull to take a photo first.', true);
+    if (!photos.length) return kit.tell('Take a photo first.', true);
     const columns = Math.ceil(Math.sqrt(photos.length));
     const { width: w, height: h } = photos[0].picture;
     const gap = 24;
@@ -549,11 +558,19 @@ AirModes.panes = (kit) => {
         next = Number(v);
         if (whole) whole.effect = next;
       });
+      kit.button('Photo', takePhoto);
       kit.button('Save photos', savePhotos);
     },
-    stop() { clear(); picker = null; },
-    hint: () => (kit.camera ? 'Hold up both hands with thumb and index finger apart. Pinch both to leave the pane there.' : ''),
-    clear, onEvent, track, pointer, draw,
+    stop() { clear(); picker = null; clearInterval(counting); counting = null; },
+    hint: () => (kit.camera ? 'Pinch, pull and open: a pane. Pinch a pane to move it, with two hands to turn and resize it.' : ''),
+    save: () => ({ panes: panes.map(({ at, effect }) => ({ at: at.map((p) => ({ ...p })), effect })), photos: photos.map((p) => ({ ...p })), whole: whole && { ...whole } }),
+    load(then) {
+      clear();
+      panes = then.panes.map(({ at, effect }) => ({ at: at.map((p) => ({ ...p })), effect, vx: 0, vy: 0, hitAt: -Infinity, inside: new Set() }));
+      photos = then.photos.map((p) => ({ ...p, vx: 0, vy: 0 }));
+      whole = then.whole && { ...then.whole };
+    },
+    clear, track, pointer, targetAt, draw,
     get state() { return { panes, photos, live, whole, next }; },
   };
 };

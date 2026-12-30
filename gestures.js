@@ -1,7 +1,7 @@
 // What a hand is doing, from its 21 points. Used by the modes, not by the strings themselves.
 (function (root) {
   'use strict';
-  const { palmOf, curled } = typeof module !== 'undefined' ? require('./strings.js') : root.AirStrings;
+  const { palmOf, curled } = typeof module !== 'undefined' ? require('./pointer.js') : root.AirPointer;
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const centreOf = (p) => ({ x: (p[0].x + p[5].x + p[17].x) / 3, y: (p[0].y + p[5].y + p[17].y) / 3 });

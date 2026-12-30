@@ -1,15 +1,17 @@
 # Air strings
 
-> A browser instrument. Pinch with both hands in front of the webcam to pull a string out of the air, then flick a fingertip through it to play. Four more modes: Panes, Vanish, Tree and Table tennis. Plain HTML and JavaScript, no build step. MIT licence.
+> A browser instrument. Pinch and pull in front of the webcam to make a string in the air, then flick a fingertip through it to play. Four more modes: Panes, Vanish, Tree and Table tennis. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
 - Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
 - Looks: real strings, songbook, hi-fi, and the original video.
 - Notes: 24 notes from a 5-note scale. Longer strings are lower.
 - Also works with mouse, touch and number keys.
-- Panes (#panes): panes between your fingers show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.
+- Pinch detection: a small network in plain JavaScript (pinch.js, pinch-net.js), trained with scripts/train-pinch.js on recordings from record.html.
+- Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
+- Panes (#panes): panes in the air show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.
 - Vanish (#vanish): draw a window that shows the room without you.
-- Tree (#tree): seven gestures build a 3D Christmas tree out of letters, then you conduct Jingle Bells.
+- Tree (#tree): bring seven parts to their place to build a 3D Christmas tree out of letters, then conduct Jingle Bells.
 - Table tennis (#pong): hand, printed marker or mouse as racket, against a rival with real ball physics.
 
 ## Links

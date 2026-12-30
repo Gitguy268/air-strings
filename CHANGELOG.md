@@ -1,5 +1,19 @@
 # Changelog
 
+## 4.0.0 (2026-12-30)
+
+- One pinch does everything, in every mode and with one hand: take, pull, draw, move and press buttons.
+- A very small network recognises the pinch, trained on recorded hands. It sees far fewer pinches that are not there while you talk, wave or swing.
+- Fingers that flick open play the string they pass.
+- What you can take lights up first, and a ring shows how far your fingers are closed.
+- A short practice round in each mode. In the first one the page learns how your own pinch looks.
+- Undo, also after Clear.
+- If the camera loses your hand, what you hold waits for a second. Closing or opening your fingers no longer shifts it.
+- Tree: bring the parts to their place. Table tennis: an easy racket that swings by itself, and pinch to serve. Panes: a Photo button instead of a pinch in an empty spot.
+- Claps, waves, hearts, circles and pointing are shortcuts now, off until you turn them on.
+- You see yourself as soon as the camera starts, not only after hand tracking has loaded.
+- The page says when it is too dark, or when your hand is too far away or half out of the picture.
+
 ## 3.0.0 (2026-12-30)
 
 - Four new modes next to Strings, all played with the sound and scale you chose. A mode loads when you pick it, and Strings is as fast as in 2.0.

@@ -74,7 +74,7 @@ body[data-look=songbook] { font-size: 1.2rem; font-weight: 400; line-height: 1.4
 
 #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 /* Not display: none, which makes some phones pause the camera. */
-body:not([data-mode=camera]) #video { opacity: 0; }
+body:not([data-mode=camera], .seen) #video { opacity: 0; }
 [data-look=songbook] #video { filter: grayscale(1); opacity: 0.38; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
 #stage:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
@@ -87,7 +87,7 @@ body:not([data-mode=camera]) #video { opacity: 0; }
   pointer-events: none;
 }
 #intro button { pointer-events: auto; }
-body:not([data-mode=start]) #intro { display: none; }
+body:not([data-mode=start]) #intro, .seen #intro { display: none; }
 
 h1 {
   font: var(--title);
@@ -138,7 +138,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 #more { display: none; }
 body[data-mode=start] #controls { display: none; }
 
-body:not([data-game=strings]) #harp, body[data-game=pong] #clear { display: none; }
+body:not([data-game=strings]) #harp, body[data-game=pong] :is(#clear, #undo) { display: none; }
 
 #tools {
   position: fixed;
@@ -153,7 +153,12 @@ body:not([data-game=strings]) #harp, body[data-game=pong] #clear { display: none
   background: var(--bar);
   border-end-end-radius: var(--corner);
 }
-#tools:empty, body[data-mode=start] #tools { display: none; }
+#own { display: contents; }
+body[data-mode=start] #tools { display: none; }
+/* Buttons that you press with a hand in the air need to be larger, and to show that the hand has found them. */
+body[data-mode=camera] #tools :is(button, select) { min-height: 60px; font-size: 1.15rem; }
+:is(#tools, #controls) :is(button, select, input).near { outline: 4px solid #ffd866; outline-offset: 2px; }
+:is(#tools, #controls) :is(button, select, input).pressed { background: #ffd866; color: #14201e; }
 #tools label { display: flex; align-items: center; gap: 0.5rem; flex: none; }
 #tools button { flex: none; }
 #tools [aria-pressed=true] { background: var(--main); border-color: var(--main); color: var(--main-text); }
@@ -212,6 +217,22 @@ body:not([data-game=strings]) #harp, body[data-game=pong] #clear { display: none
   pointer-events: none;
 }
 #status:empty { display: none; }
+body[data-mode=camera] #status { left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 2rem); font-size: clamp(1.1rem, 2vw, 1.6rem); text-align: center; }
+#sight {
+  position: fixed;
+  left: 50%;
+  translate: -50%;
+  top: 38%;
+  max-width: calc(100vw - 2rem);
+  padding: 0.4rem 0.9rem;
+  color: #14201e;
+  background: #ffd866;
+  border-radius: var(--corner);
+  text-align: center;
+  pointer-events: none;
+}
+#sight:empty { display: none; }
+input[type=checkbox] { width: 1.3rem; height: 1.3rem; accent-color: var(--main); }
 body[data-mode=start] #status { bottom: auto; top: max(1rem, env(safe-area-inset-top)); z-index: 1; }
 
 #meter:empty { display: none; }
@@ -227,8 +248,8 @@ body[data-mode=start] #status { bottom: auto; top: max(1rem, env(safe-area-inset
   pointer-events: none;
 }
 
-@media (max-width: 1420px) { [data-look=hifi] #controls { font-stretch: 100%; } }
-@media (max-width: 1240px) {
+@media (max-width: 1640px) { [data-look=hifi] #controls { font-stretch: 100%; } }
+@media (max-width: 1500px) {
   #controls { justify-content: space-between; }
   #more { display: block; }
   #extra {

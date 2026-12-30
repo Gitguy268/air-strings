@@ -186,15 +186,20 @@ AirModes.vanish = (kit) => {
 
   function finish(path) {
     const found = fitWindow(path);
-    if (!found) return;
-    const { corners, straight } = found;
-    // The edges are real strings. A round shape gets a run of notes instead of twelve equal ones.
-    const strings = corners.map((c, i) => air.add(c, corners[(i + 1) % corners.length], straight ? {} : { plain: true, step: 8 + (i < 7 ? i : 12 - i) * 2 }));
-    windows.push({ corners, strings });
+    if (!found) { if (path.length > 12) kit.tell('Draw it a bit larger, and come back to where you began.', true); return; }
+    const win = make(found);
     const now = performance.now();
-    strings.forEach((s, i) => air.play(s, 1500, 0.4, now, i * (straight ? 0.11 : 0.06)));
+    win.strings.forEach((s, i) => air.play(s, 1500, 0.4, now, i * (win.straight ? 0.11 : 0.06)));
     if (windows.length > 8) remove(windows[0]);
     kit.understood();
+  }
+
+  function make({ corners, straight }) {
+    // The edges are real strings. A round shape gets a run of notes instead of twelve equal ones.
+    const strings = corners.map((c, i) => air.add(c, corners[(i + 1) % corners.length], straight ? {} : { plain: true, step: 8 + (i < 7 ? i : 12 - i) * 2 }));
+    const win = { corners, straight, strings };
+    windows.push(win);
+    return win;
   }
 
   function remove(win) {
@@ -210,26 +215,28 @@ AirModes.vanish = (kit) => {
     });
   }
 
-  function take(id, point) {
+  function find(point, reach = 0) {
     let best = null;
     for (const win of windows) {
       win.corners.forEach((c, corner) => {
         const d = dist(c, point);
-        if (d < CORNER && (!best || d < best.d)) best = { win, corner, d };
+        if (d < Math.max(CORNER, reach) && (!best || d < best.d)) best = { win, corner, d };
       });
     }
     const inside = windows.findLast((w) => within(point, w.corners));
-    if (!best && inside) best = { win: inside, corner: null };
-    if (best) holders.set(id, { ...best, point: { ...point } });
-    return Boolean(best);
+    return best ?? (inside ? { win: inside, corner: null } : null);
+  }
+  function targetAt(point, reach) {
+    const found = find(point, reach);
+    if (!found) return null;
+    return found.corner === null ? { line: found.win.corners, closed: true } : { line: [found.win.corners[found.corner]] };
   }
 
   function move(id, point) {
     const holder = holders.get(id);
     if (!holder) return;
     const { win, corner } = holder;
-    if (corner !== null) win.corners[corner] = { ...point };
-    else for (const c of win.corners) { c.x += point.x - holder.point.x; c.y += point.y - holder.point.y; }
+    for (const c of corner === null ? win.corners : [win.corners[corner]]) { c.x += point.x - holder.point.x; c.y += point.y - holder.point.y; }
     holder.point = { ...point };
     place(win);
   }
@@ -241,19 +248,16 @@ AirModes.vanish = (kit) => {
   }
 
   function onEvent({ type, hand }) {
-    if (type === 'pinch') { fingers.delete(hand.id); take(hand.id, hand.point); }
-    if (type === 'unpinch') letGo(hand.id);
-    if (type === 'lost-hand') {
-      letGo(hand.id);
-      const finger = fingers.get(hand.id);
-      fingers.delete(hand.id);
-      if (finger?.path.length) finish(finger.path);
-    }
+    if (type === 'pinch') fingers.delete(hand.id);
+    if (type !== 'lost-hand') return;
+    const finger = fingers.get(hand.id);
+    fingers.delete(hand.id);
+    if (finger?.path.length) finish(finger.path);
   }
 
-  // Point with one finger to draw. Open the hand, or come back to where you began, to finish.
+  // The shortcut: point with one finger to draw. Open the hand, or come back to where you began, to finish.
   function track(hands, t) {
-    for (const hand of hands) {
+    for (const hand of kit.shortcuts ? hands : []) {
       if (hand.seen !== t) continue;
       if (!fingers.has(hand.id)) fingers.set(hand.id, { path: [], skipped: 0, on: 0, off: 0, waiting: false });
       const finger = fingers.get(hand.id);
@@ -290,15 +294,24 @@ AirModes.vanish = (kit) => {
   function pointer(type, p, e) {
     const id = `pointer ${e.pointerId}`;
     if (type === 'down') {
-      if (!take(id, p)) fingers.set(id, { path: [p] });
+      const found = find(e.aim ?? p, e.reach);
+      if (found) holders.set(id, { ...found, point: { ...p } });
+      else fingers.set(id, { path: [p] });
     } else if (type === 'move') {
       if (holders.has(id)) move(id, p);
-      else if (fingers.has(id)) fingers.get(id).path.push(p);
+      else if (fingers.has(id)) { const { path } = fingers.get(id); if (dist(path.at(-1), p) > 3) path.push(p); }
       else if (mouse) air.path(mouse.p, p, e.timeStamp - mouse.t, performance.now(), { marks: (mouse.marks ??= new WeakMap()) });
       mouse = { p, t: e.timeStamp, marks: mouse?.marks };
     } else {
+      move(id, p);
       letGo(id);
-      if (fingers.has(id)) finish(fingers.get(id).path);
+      if (fingers.has(id)) {
+        // Without the hook that opening the fingers draws: the line ends where the hand let go.
+        const { path } = fingers.get(id);
+        const from = Math.max(0, path.length - 12);
+        const end = e.hand ? path.slice(from).reduce((best, q, i) => (dist(q, p) < dist(path[best], p) ? from + i : best), path.length - 1) : path.length - 1;
+        finish(path.slice(0, end + 1));
+      }
       fingers.delete(id);
       mouse = null;
     }
@@ -307,7 +320,6 @@ AirModes.vanish = (kit) => {
   // --- Drawing --------------------------------------------------------------------------
 
   function draw(g) {
-    for (const hand of air.hands) if (holders.has(hand.id)) move(hand.id, hand.point);
     if (room && masks && kit.camera && (windows.length || everywhere)) {
       gpu.wipe(kit.stage.width, kit.stage.height);
       const shared = { ...frameOf(kit), before: room[0], seenNow, seenThen, ink: rgb(kit.look.ink.length === 4 ? '#ffffff' : kit.look.ink) };
@@ -349,8 +361,10 @@ AirModes.vanish = (kit) => {
       kit.button('Learn the room again', () => { forget = true; });
     },
     stop() { clear(); grid = null; },
-    hint: () => (kit.camera ? 'Point with one finger and draw a window. Open your hand when it is done.' : ''),
-    clear, onEvent, track, pointer, draw, taken, person,
+    hint: () => (kit.camera ? 'Pinch and draw a window, then open your fingers. Pinch a corner or the inside to move it.' : ''),
+    save: () => windows.map(({ corners, straight }) => ({ corners: corners.map((c) => ({ ...c })), straight })),
+    load(then) { clear(); then.forEach(({ corners, straight }) => make({ corners: corners.map((c) => ({ ...c })), straight })); },
+    clear, onEvent, track, pointer, targetAt, draw, taken, person,
     get state() { return { windows, everywhere, grid, fingers }; },
   };
 };

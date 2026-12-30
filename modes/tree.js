@@ -1,4 +1,4 @@
-// Tree: a real 3D Christmas tree, drawn with letters, that you build with gestures and then conduct.
+// Tree: a real 3D Christmas tree, drawn with letters. You bring its parts to their place and then conduct it.
 AirModes.tree = async (kit) => {
   'use strict';
   const THREE = await kit.three();
@@ -13,7 +13,7 @@ AirModes.tree = async (kit) => {
   renderer.setPixelRatio(1);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 60);
-  const world = new THREE.Group(); // what turns with your hand
+  const world = new THREE.Group(); // what turns when you drag
   scene.add(world);
   scene.add(new THREE.HemisphereLight('#9fc4ff', '#1b2536', 0.75));
   const moon = new THREE.DirectionalLight('#dfeaff', 2.1);
@@ -196,6 +196,60 @@ AirModes.tree = async (kit) => {
   const sky = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(skyAt, 3)), new THREE.PointsMaterial({ color: '#8fa6c9', size: 0.09 }));
   scene.add(sky);
 
+  // --- The next part, waiting beside the tree ---------------------------------------------
+  // A small copy that you bring to its place, and a dark one that shows where that is.
+
+  const tokens = {
+    floor: () => { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 24), solid('#a8764a'), [0, 0, 0], [0.5, 0, 0]), part(new THREE.TorusGeometry(0.62, 0.05, 6, 40), solid('#e8c07a'), [0, 0.05, 0.02], [Math.PI / 2 + 0.5, 0, 0])); return g; },
+    tree: () => { const g = new THREE.Group(); for (const [y, r] of [[-0.25, 0.52], [0.1, 0.4], [0.42, 0.27]]) g.add(part(new THREE.ConeGeometry(1, 1, 12), solid('#3fae5a'), [0, y, 0], [0, 0, 0], [r, 0.55, r])); g.add(part(rod, solid('#8a5a30'), [0, -0.62, 0], [0, 0, 0], [0.09, 0.25, 0.09])); return g; },
+    star: () => { const g = new THREE.Group(); const copy = star.clone(); copy.visible = true; copy.position.set(0, 0, 0); copy.scale.setScalar(1.35); g.add(copy); return g; },
+    lights: () => { const g = new THREE.Group(); BULBS.forEach((c, i) => { const u = (i - 2) / 2; g.add(part(ball, new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.4) }), [u * 0.62, 0.3 * u * u - 0.1, 0], [0, 0, 0], [0.13, 0.13, 0.13])); }); return g; },
+    presents: () => { const g = new THREE.Group(); const gift = presents[0].gift.clone(); gift.position.set(0, -0.35, 0); gift.visible = true; gift.rotation.set(0.25, 0.6, 0); gift.scale.setScalar(1.35); g.add(gift); return g; },
+    reindeer: () => { const g = new THREE.Group(); const deer = herd[0].deer.clone(); deer.visible = true; deer.position.set(0, -0.6, 0); deer.rotation.set(0, 0, 0); deer.scale.setScalar(0.62); g.add(deer); return g; },
+    snow: () => { const g = new THREE.Group(); for (const [x, y, r] of [[-0.36, 0, 0.27], [0, 0.12, 0.38], [0.38, 0, 0.29]]) g.add(part(ball, solid('#ffffff', { emissive: '#8899aa' }), [x, y, 0], [0, 0, 0], [r, r * 0.8, r])); return g; },
+  };
+  const shade = new THREE.MeshBasicMaterial({ color: '#4c6672' });
+  // Where each part goes. These places stay put when the tree turns.
+  const GOALS = { floor: [0, 0.9, 1.2], tree: [0, 1.6, 1], star: [0, HEIGHT + 0.2, 0], lights: [0, 2.1, 1.5], presents: [0, 0.9, 1.6], reindeer: [-2, 1, 1.2], snow: [0, HEIGHT + 0.5, 0] };
+  const token = { id: null, solid: null, shade: null, at: { x: 0, y: 0 }, holder: null };
+  const DEPTH = 2.6;
+  const REACH = 74;
+
+  const clampTo = (p) => ({ x: Math.min(kit.width - 80, Math.max(80, p.x)), y: Math.min(kit.floor - 80, Math.max(kit.top + 80, p.y)) });
+  const home = () => clampTo({ x: kit.width * (kit.width < kit.height ? 0.8 : 0.79), y: kit.floor * (kit.width < kit.height ? 0.34 : 0.52) });
+  function goal() {
+    spot.set(...GOALS[token.id]).project(camera);
+    return clampTo({ x: (spot.x + 1) / 2 * kit.width, y: (1 - spot.y) / 2 * kit.height });
+  }
+  // Puts an object at a point of the picture, a fixed distance in front of the tree.
+  function lay(object, p) {
+    spot.set(p.x / kit.width * 2 - 1, 1 - p.y / kit.height * 2, 0.5).unproject(camera).sub(camera.position);
+    const k = (DEPTH - camera.position.z) / spot.z;
+    object.position.set(camera.position.x + spot.x * k, camera.position.y + spot.y * k, DEPTH);
+  }
+  function nextToken() {
+    for (const o of [token.solid, token.shade]) if (o) scene.remove(o);
+    const id = STEPS[current]?.id ?? null;
+    Object.assign(token, { id, solid: null, shade: null, holder: null, at: home() });
+    if (!id) return;
+    token.solid = tokens[id]();
+    token.shade = tokens[id]();
+    token.shade.traverse((o) => { if (o.isMesh) o.material = shade; });
+    scene.add(token.shade, token.solid);
+  }
+  function moveToken(now, dt) {
+    if (!token.id) return;
+    if (!token.holder) { const to = home(); const k = 1 - Math.exp(-dt / 130); token.at.x += (to.x - token.at.x) * k; token.at.y += (to.y - token.at.y) * k; }
+    const bob = token.holder || kit.calm.matches ? 0 : 7 * Math.sin(now / 420);
+    lay(token.solid, { x: token.at.x, y: token.at.y + bob });
+    lay(token.shade, goal());
+    token.solid.rotation.y = kit.calm.matches ? 0 : 0.35 * Math.sin(now / 900);
+  }
+  const onToken = (p, reach = 0) => Boolean(token.id) && Math.hypot(p.x - token.at.x, p.y - token.at.y) < REACH + reach * 0.6;
+  function targetAt(p, reach) {
+    return onToken(p, reach) ? { line: [token.at], r: REACH } : null;
+  }
+
   // --- From picture to letters -----------------------------------------------------------
   // Every letter is measured in six places. Each cell of the picture gets the letter whose six parts look most
   // like its own six, so slopes become / and \, edges stay sharp, and light parts get heavy letters.
@@ -344,13 +398,13 @@ AirModes.tree = async (kit) => {
   // --- Building it, step by step --------------------------------------------------------
 
   const STEPS = [
-    { id: 'floor', name: 'Floor', hint: 'Hold up one open hand to lay the floor.' },
-    { id: 'tree', name: 'Tree', hint: 'Draw circles with your index finger to make the tree grow.' },
-    { id: 'star', name: 'Star', hint: 'Pinch at the top of the tree to light the star.' },
-    { id: 'lights', name: 'Lights', hint: 'Draw circles again to hang the lights.' },
-    { id: 'presents', name: 'Presents', hint: 'Hold up two open hands for the presents.' },
-    { id: 'reindeer', name: 'Reindeer', hint: 'Make a heart with both hands to call the reindeer.' },
-    { id: 'snow', name: 'Snow', hint: 'Make a fist, then open it to let it snow.' },
+    { id: 'floor', name: 'Floor', gesture: 'hold up one open hand' },
+    { id: 'tree', name: 'Tree', gesture: 'draw circles with your index finger' },
+    { id: 'star', name: 'Star', gesture: 'pinch at the top of the tree' },
+    { id: 'lights', name: 'Lights', gesture: 'draw circles again' },
+    { id: 'presents', name: 'Presents', gesture: 'hold up two open hands' },
+    { id: 'reindeer', name: 'Reindeer', gesture: 'make a heart with both hands' },
+    { id: 'snow', name: 'Snow', gesture: 'make a fist, then open it' },
   ];
   const TURNS = 3;
   const want = {}; // how far each step should be, 0 to 1
@@ -374,13 +428,17 @@ AirModes.tree = async (kit) => {
     Object.assign(song, { at: 0, playing: false, last: -Infinity });
     finishedAt = 0;
     progress = null;
+    nextToken();
     describe();
   }
   function describe() {
     if (nextButton) nextButton.textContent = current < STEPS.length ? `Next: ${STEPS[current].name.toLowerCase()}` : 'Start again';
   }
-  const hint = () => (current < STEPS.length ? (kit.camera ? STEPS[current].hint : 'Press the button at the top, or the space bar, for each next part. Drag to turn the tree.')
-    : kit.camera ? 'Now conduct: beat time with one hand and Jingle Bells follows you.' : 'Tap the picture or press the space bar on every beat to play Jingle Bells.');
+  function hint() {
+    if (current === STEPS.length) return kit.camera ? 'Now conduct: pinch on every beat, or beat time with one hand, and Jingle Bells follows you.' : 'Tap the picture or press the space bar on every beat to play Jingle Bells.';
+    const { name, gesture } = STEPS[current];
+    return `${name}: ${kit.camera ? 'pinch it and bring it' : 'drag it'} to the dark shape.${kit.camera && kit.shortcuts ? ` Or ${gesture}.` : ''}`;
+  }
 
   function complete(at = { x: kit.width / 2, y: kit.height / 2 }) {
     want[STEPS[current].id] = 1;
@@ -389,13 +447,14 @@ AirModes.tree = async (kit) => {
     progress = null;
     for (const tip of tips.values()) tip.turns = 0;
     if (current === STEPS.length) finishedAt = performance.now();
+    nextToken();
     describe();
     kit.tell(hint(), true);
   }
 
   function track(hands, t) {
     const seen = hands.filter((h) => h.seen === t);
-    const step = STEPS[current]?.id;
+    const step = kit.shortcuts ? STEPS[current]?.id : null; // each part also has a gesture
     const free = seen.filter((h) => !h.pinched);
     progress = null;
     const held = (name, on, hand) => {
@@ -423,14 +482,12 @@ AirModes.tree = async (kit) => {
       }
     }
     if (current === STEPS.length && t - finishedAt > 900) conduct(seen, t);
-    // One hand held low or still turns the tree.
-    if (free.length === 1 && current < STEPS.length && step !== 'tree' && step !== 'lights') turnTo = (centreOf(free[0].points).x / kit.width - 0.5) * 3.4;
     for (const id of tips.keys()) if (!hands.some((h) => h.id === id)) tips.delete(id);
     for (const hand of seen) for (const k of [4, 8, 12, 16, 20]) if (!hand.bent[[4, 8, 12, 16, 20].indexOf(k)]) touch(`${hand.id} ${k}`, hand.points[k], Math.hypot(hand.steady[k].vx, hand.steady[k].vy));
   }
 
   function onEvent({ type, hand }) {
-    if (type !== 'pinch' || STEPS[current]?.id !== 'star') return;
+    if (!kit.shortcuts || type !== 'pinch' || STEPS[current]?.id !== 'star') return;
     const top = project(0, HEIGHT + 0.2, 0);
     if (Math.hypot(hand.point.x - top.x, hand.point.y - top.y) < Math.max(110, hand.palm)) complete(hand.point);
   }
@@ -460,6 +517,19 @@ AirModes.tree = async (kit) => {
   let mouseBeat = createBeat();
   function pointer(type, p, e) {
     const before = drag?.p ?? p;
+    if (type === 'down' && onToken(e.aim ?? p, e.reach)) {
+      Object.assign(token, { holder: e.pointerId, from: { x: token.at.x - p.x, y: token.at.y - p.y } });
+      return;
+    }
+    if (token.holder !== null && token.holder === e.pointerId) {
+      token.at = { x: p.x + token.from.x, y: p.y + token.from.y };
+      const to = goal();
+      // It is enough to come near: the part goes to its place by itself.
+      if (Math.hypot(token.at.x - to.x, token.at.y - to.y) < 80) complete(to);
+      else if (type === 'up') token.holder = null;
+      return;
+    }
+    if (type === 'down' && e.hand && current === STEPS.length) { key(' '); return; }
     if (type === 'down') { drag = { p, from: p, t: e.timeStamp }; touch('mouse', p, 1200); return; }
     if (type === 'up') {
       const tap = drag && e.timeStamp - drag.t < 350 && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < 12;
@@ -573,6 +643,7 @@ AirModes.tree = async (kit) => {
     const calm = kit.calm.matches;
     for (const { id } of STEPS) level[id] += Math.min(want[id] - level[id], dt / (id === 'reindeer' ? 3600 : id === 'snow' ? 5000 : 1500)) * (want[id] > level[id] ? 1 : 0);
     if (!calm && current === STEPS.length && !drag) turnTo += Math.cos(s * 0.3) * dt * 0.00015;
+    moveToken(now, dt);
     turn += (turnTo - turn) * (1 - Math.exp(-dt / 220));
     world.rotation.y = turn;
     world.updateMatrixWorld();
@@ -688,6 +759,16 @@ AirModes.tree = async (kit) => {
 
   return {
     opaque: true,
+    zoom: 1.3,
+    save: () => current,
+    load(then) {
+      reset();
+      for (current = 0; current < then; current++) want[STEPS[current].id] = level[STEPS[current].id] = 1;
+      if (current === STEPS.length) finishedAt = performance.now();
+      nextToken();
+      describe();
+      kit.tell(hint(), true);
+    },
     start() {
       nextButton = kit.button('Next', () => {
         if (current < STEPS.length) return complete();
@@ -702,7 +783,7 @@ AirModes.tree = async (kit) => {
     },
     stop() { nextButton = null; handBeats.clear(); },
     clear() { reset(); kit.tell(hint(), true); },
-    hint, restyle, track, onEvent, pointer, key, draw,
-    get state() { return { current, want, level, song, baubles }; },
+    hint, restyle, track, onEvent, pointer, targetAt, key, draw,
+    get state() { return { current, want, level, song, baubles, token, goal: token.id && goal() }; },
   };
 };

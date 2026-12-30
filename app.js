@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, noteAt, createAir, pluck } = AirStrings;
+  const { reachOf, createFit } = AirPointer;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
   const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
@@ -248,6 +249,7 @@
     switch (e.type) {
       case 'play':
         understood();
+        practice.on('play');
         sound(e.string, e.speed, e.along, e.delay);
         spark(e.string, e.speed, e.along);
         say(`flick ${Math.round(e.speed)} px/s`, `play ${flat(e.string.note.name)}`, colourOf(e.string));
@@ -261,7 +263,7 @@
         endBow(e.string);
         break;
       case 'pull':
-        say('both hands pinch', 'pull a string', '#ff8a73');
+        say('pinch and move', 'pull a string', '#ff8a73');
         break;
       case 'let-go':
         say(`let go, ${Math.round(e.length)} px`, `string ${e.string.id} is ${flat(e.string.note.name)}`, colourOf(e.string));
@@ -293,6 +295,10 @@
   let awake = null;
   const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '' };
 
+  const stringsHint = () => (mode === 'camera' ? 'Pinch thumb and index finger, pull, and open them: a string. Flick a finger through it to play.'
+    : matchMedia('(pointer: coarse)').matches ? 'Swipe across the strings. Put down two fingers to pull a new one.'
+      : 'Move across the strings to play. Drag to pull a new one.');
+
   // A hint goes away once you play; anything else stays until there is something newer to say.
   let hinting = false;
   function tell(text, hint = false) {
@@ -303,6 +309,7 @@
 
   function setMode(next) {
     mode = next;
+    if (next !== 'camera') { practice.end(); $('sight').textContent = ''; }
     document.body.dataset.mode = next;
     $('camera').ariaPressed = String(next === 'camera');
   }
@@ -323,6 +330,8 @@
     stream.getVideoTracks()[0].onended = () => { stopCamera(); tell('The camera was disconnected.'); };
     video.srcObject = stream;
     await video.play();
+    // You see yourself at once, also while hand tracking is still loading.
+    document.body.classList.add('seen');
     // Nobody touches the screen while playing in the air, so a phone would switch it off.
     awake = await navigator.wakeLock?.request('screen').catch(() => null);
     watchCamera(stream);
@@ -349,7 +358,7 @@
       if (!extra) air.clear();
       setMode('camera');
       if (game !== 'strings') enter();
-      else tell('Pinch thumb and index finger on both hands, then pull them apart.', true);
+      else { tell(stringsHint(), true); practice.begin(game); }
     } catch (error) {
       stopCamera();
       tell(cameraProblem[error.name] ?? 'The camera did not start. Open this page over https or localhost, then try again.');
@@ -362,6 +371,7 @@
     stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     stream = null;
     video.srcObject = null;
+    document.body.classList.remove('seen');
     awake?.release().catch(() => {});
     awake = null;
     air.forgetHands(performance.now());
@@ -441,6 +451,10 @@
     speed.delay += (now - taken - speed.delay) * 0.1;
 
     const box = cover();
+    // Where the camera is only a small picture, small movements of your hand reach the whole screen.
+    const zoom = extra?.zoom ?? 1;
+    if (zoom !== 1) Object.assign(box, { x: width / 2 + (box.x - width / 2) * zoom, y: height / 2 + (box.y - height / 2) * zoom, w: box.w * zoom, h: box.h * zoom });
+    checkSight(found, now);
     air.track(found.map(({ points, world, side }) => ({
       side, world, points: points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h })),
     })), seen, now - taken);
@@ -452,6 +466,106 @@
     }
   }
 
+  // Tells you what to change when the page cannot see your hands well.
+  const glance = Object.assign(document.createElement('canvas'), { width: 16, height: 9 }).getContext('2d', { willReadFrequently: true });
+  const sight = { at: 0, pictures: 0, problem: '', since: 0 };
+  function checkSight(found, now) {
+    sight.pictures++;
+    if (now - sight.at < 1000) return;
+    const rate = sight.pictures / (now - sight.at) * 1000;
+    const steady = now - sight.at < 1500;
+    Object.assign(sight, { at: now, pictures: 0 });
+    glance.drawImage(video, 0, 0, 16, 9);
+    const { data } = glance.getImageData(0, 0, 16, 9);
+    const light = data.reduce((sum, v, i) => sum + (i % 4 === 3 ? 0 : v), 0) / (16 * 9 * 3);
+    const outside = ({ points }) => [0, 5, 17].some((i) => points[i].x < 0 || points[i].x > 1 || points[i].y < 0 || points[i].y > 1);
+    const palm = ({ points }) => AirPointer.palmOf(points.map((p) => ({ x: p.x * video.videoWidth, y: p.y * video.videoHeight }))) / Math.max(video.videoWidth, video.videoHeight);
+    const problem = light < 45 ? 'It is dark. Turn on a light in front of you.'
+      : steady && rate < 14 ? 'The camera is slow. More light in front of you helps.'
+        : found.some(outside) ? 'Keep your whole hand in the picture.'
+          : found.length && Math.max(...found.map(palm)) < 0.035 ? 'Come a little closer.' : '';
+    if (problem !== sight.problem) Object.assign(sight, { problem, since: now });
+    // Only when it lasts, so that a hand passing the edge says nothing.
+    if (!problem || now - sight.since > 1500) $('sight').textContent = problem;
+  }
+
+  // --- Undo --------------------------------------------------------------------
+  // Whatever is on the stage can be saved as plain values: the strings, or what the mode made.
+
+  const past = [];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // Call before anything changes. Nothing changed after all? Then undo skips it.
+  function remember() {
+    const stage_ = extra ?? air;
+    if (!stage_.save) return;
+    const now = stage_.save();
+    if (past.length && same(past.at(-1), now)) return;
+    past.push(now);
+    if (past.length > 40) past.shift();
+  }
+  function undo() {
+    const stage_ = extra ?? air;
+    while (past.length) {
+      const before = past.pop();
+      if (same(before, stage_.save())) continue;
+      silence();
+      stage_.load(before);
+      return tell('');
+    }
+    return tell('Nothing to undo.', true);
+  }
+
+  // --- Hands -------------------------------------------------------------------
+  // A pinch is a press: on a button of the page, or on what is in the air.
+
+  const onButton = new Set(); // hands that pressed a button and have not opened since
+  let buttons = [];
+  let buttonsAt = -Infinity;
+  function buttonAt(p, now) {
+    if (now - buttonsAt > 300) {
+      buttonsAt = now;
+      // Not the camera button: without a camera your hands could not press it again.
+      buttons = [...document.querySelectorAll('#tools :is(button, select, input), #controls :is(button:not(#camera), select, input)')]
+        .map((element) => ({ element, box: (element.closest('label') ?? element).getBoundingClientRect() })).filter(({ element, box }) => box.width && !element.disabled);
+    }
+    const [x, y] = [p.x * ratio, p.y * ratio];
+    const off = ({ box }) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+    const best = buttons.reduce((a, b) => (!a || off(b) < off(a) ? b : a), null);
+    return best && off(best) < 14 ? best.element : null;
+  }
+  function press(element) {
+    if (element.tagName === 'SELECT') {
+      element.selectedIndex = (element.selectedIndex + 1) % element.length;
+      element.dispatchEvent(new Event('change'));
+    } else element.click();
+    element.classList.add('pressed');
+    setTimeout(() => element.classList.remove('pressed'), 250);
+    buttonsAt = -Infinity;
+  }
+
+  const asEvent = (id, { t, aim, reach, hand }) => ({ pointerId: `hand ${id}`, pointerType: 'hand', timeStamp: t, aim, reach, hand });
+  air.setTaker({
+    down(id, p, more) {
+      const button = buttonAt(more.aim, more.t);
+      if (button) { onButton.add(id); return press(button); }
+      if (practice.takes) return;
+      remember();
+      if (extra) extra.pointer?.('down', p, asEvent(id, more)); else air.mine.down(id, p, more);
+      practice.on('down', more.aim);
+    },
+    move(id, p, more) {
+      if (onButton.has(id)) return;
+      if (extra) extra.pointer?.('move', p, asEvent(id, more)); else air.mine.move(id, p);
+      practice.on('move', p);
+    },
+    up(id, p, more) {
+      if (onButton.delete(id)) return;
+      const held = extra ? extra.pointer?.('up', p, asEvent(id, more)) : air.mine.up(id, p, more);
+      practice.on('up', p);
+      return held;
+    },
+  });
+
   // --- Mouse, touch and keys -------------------------------------------------
 
   const pointers = new Map();
@@ -459,21 +573,13 @@
 
   stage.addEventListener('pointerdown', (e) => {
     wakeAudio();
+    remember();
     const p = spot(e);
-    if (extra) {
-      stage.setPointerCapture(e.pointerId);
-      return extra.pointer?.('down', p, e);
-    }
-    const pointer = { p, t: e.timeStamp, grip: air.grab(p), down: p, marks: new WeakMap() };
-    // A second finger pulls a string from the first, as two pinching hands do.
-    const other = [...pointers.values()].find((o) => o.down && !o.grip);
-    if (!pointer.grip && other) {
-      const string = air.add(other.p, p);
-      other.grip = { string, part: 'a' };
-      pointer.grip = { string, part: 'b' };
-    }
-    pointers.set(e.pointerId, pointer);
     stage.setPointerCapture(e.pointerId);
+    if (extra) return extra.pointer?.('down', p, e);
+    // Dragging a mouse pulls a string. A finger on the screen plays; two fingers pull.
+    air.down(e.pointerId, p, { pull: e.pointerType === 'mouse' ? 12 : Infinity });
+    pointers.set(e.pointerId, { p, t: e.timeStamp, pressed: true, marks: new WeakMap() });
   });
 
   stage.addEventListener('pointermove', (e) => {
@@ -481,26 +587,18 @@
     if (extra) return extra.pointer?.('move', p, e);
     const pointer = pointers.get(e.pointerId);
     if (!pointer) {
-      pointers.set(e.pointerId, { p, t: e.timeStamp, grip: null, down: null, marks: new WeakMap() });
+      pointers.set(e.pointerId, { p, t: e.timeStamp, pressed: false, marks: new WeakMap() });
       return;
     }
-    if (pointer.grip) {
-      air.drag(pointer.grip, p);
-    } else if (pointer.down && e.pointerType === 'mouse') {
-      if (Math.hypot(p.x - pointer.down.x, p.y - pointer.down.y) > 12) {
-        pointer.grip = { string: air.add(pointer.down, p), part: 'b' };
-      }
-    } else {
-      air.path(pointer.p, p, e.timeStamp - pointer.t, performance.now(), { marks: pointer.marks });
-    }
+    const busy = pointer.pressed && (air.move(e.pointerId, p) || e.pointerType === 'mouse');
+    if (!busy) air.path(pointer.p, p, e.timeStamp - pointer.t, performance.now(), { marks: pointer.marks });
     pointer.p = p;
     pointer.t = e.timeStamp;
   });
 
   function pointerUp(e) {
     if (extra) return extra.pointer?.('up', spot(e), e);
-    const pointer = pointers.get(e.pointerId);
-    if (pointer?.grip) air.drop(pointer.grip, performance.now());
+    air.up(e.pointerId, spot(e), { t: performance.now() });
     pointers.delete(e.pointerId);
   }
   stage.addEventListener('pointerup', pointerUp);
@@ -508,6 +606,7 @@
   stage.addEventListener('pointerleave', pointerUp);
 
   addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && mode !== 'start') { e.preventDefault(); return undo(); }
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
     if (extra?.key && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
       wakeAudio();
@@ -691,35 +790,72 @@
     sparks = sparks.filter((p) => p.life > 0);
   }
 
-  function drawHand(hand) {
-    if (look.hand === 'bones') drawBones(hand);
-    const circle = (p, r) => {
+  // The ring around thumb and index closes as they do, and fills up on a pinch.
+  function drawHand(hand, now) {
+    const circle = (p, r, share = 1) => {
       g.beginPath();
-      g.arc(p.x, p.y, r, 0, 7);
+      g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * share);
     };
-    if (look.hand !== 'bones') {
+    const button = hand.held ? null : buttonAt(hand.point, now);
+    if (button) near.add(button);
+    if (extra?.ownHands && !button) return;
+    const target = hand.held || button || hand.lost ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
+    if (target) drawTarget(target);
+    if (look.hand === 'bones') drawBones(hand);
+    else if (!extra) {
       for (const tip of hand.pinched ? TIPS.slice(2) : TIPS) {
-        circle(hand.points[tip], look.hand === 'dots' ? 5 : 7);
-        g.globalAlpha = tip === 8 ? 1 : 0.6;
-        if (look.hand === 'dots') {
-          g.fillStyle = look.ink;
-          g.fill();
-          continue;
-        }
-        g.lineWidth = 4;
-        g.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-        g.stroke();
-        g.lineWidth = 2;
-        g.strokeStyle = look.ink;
-        g.stroke();
+        circle(hand.points[tip], 5);
+        g.globalAlpha = 0.7;
+        g.fillStyle = look.ink;
+        g.fill();
       }
       g.globalAlpha = 1;
     }
-    if (!hand.pinched) return;
-    circle(hand.point, 14);
-    g.lineWidth = 3;
-    g.strokeStyle = look.ink;
-    g.stroke();
+    const closed = air.closed(hand);
+    const r = 24 - 8 * closed;
+    g.lineCap = 'round';
+    if (hand.held && !hand.lost) {
+      circle(hand.point, r);
+      g.globalAlpha = 0.55;
+      g.fillStyle = look.ink;
+      g.fill();
+      g.globalAlpha = 1;
+    }
+    // Lost for a moment: the ring is dashed and everything waits.
+    if (hand.lost) g.setLineDash([5, 9]);
+    for (const [w, colour, alpha, share] of [[7, look.edge, 0.9, 1], [2, look.ink, 0.45, 1], [4.5, look.ink, 1, closed]]) {
+      circle(hand.point, r, share);
+      g.globalAlpha = alpha;
+      g.lineWidth = w;
+      g.strokeStyle = colour;
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.setLineDash([]);
+  }
+
+  // Lights up what a pinch would take now: a point, a line or an outline.
+  function drawTarget({ line, closed, r = 17 }) {
+    g.beginPath();
+    if (line.length === 1) g.arc(line[0].x, line[0].y, r, 0, 7);
+    else line.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](p.x, p.y));
+    if (closed) g.closePath();
+    g.lineJoin = g.lineCap = 'round';
+    for (const [w, colour, alpha] of [[13, '#ffd866', 0.35], [4, '#ffd866', 1]]) {
+      g.lineWidth = w;
+      g.strokeStyle = colour;
+      g.globalAlpha = alpha;
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+  let near = new Set(); // buttons under a hand
+  let wasNear = near;
+  function markButtons() {
+    for (const b of wasNear) if (!near.has(b)) b.classList.remove('near');
+    for (const b of near) b.classList.add('near');
+    wasNear = near;
+    near = new Set();
   }
 
   function drawBones(hand) {
@@ -744,7 +880,7 @@
     const rows = narrow ? log.slice(-4) : log;
     const h = 62 + (narrow ? 4 : 9) * 18;
     const x = width - w - (narrow ? 12 : 0);
-    const y = narrow ? 12 : height - barHeight() - h;
+    const y = narrow ? kit.top + 12 : height - barHeight() - h;
     const row = (left, right, colour, at) => {
       g.fillStyle = colour;
       g.textAlign = 'left';
@@ -768,7 +904,9 @@
     else g.clearRect(0, 0, width, height);
     extra?.draw(g, now, Math.min(50, now - drawnAt));
     for (const string of air.strings) drawString(string, now);
-    if (!extra?.ownHands) for (const hand of air.hands) drawHand(hand);
+    practice.draw(g);
+    for (const hand of air.hands) drawHand(hand, now);
+    markButtons();
     if (sparks.length) drawSparks(Math.min(50, now - drawnAt));
     if (mode === 'camera' && look.log && !extra) drawPanel();
   }
@@ -845,7 +983,7 @@
   }));
 
   const kit = {
-    FILES, air, video, stage, calm, tell, understood, cover,
+    FILES, air, video, stage, calm, tell, understood, cover, remember, undo,
     three: () => import(THREE_JS),
     get width() { return width; },
     get height() { return height; },
@@ -856,6 +994,8 @@
     get scale() { return $('scale').value; },
     get camera() { return mode === 'camera' && video.videoWidth > 0; },
     get slow() { return density < pace.full; },
+    // Claps, hearts and other special gestures only count when you ask for them.
+    get shortcuts() { return $('shortcuts').checked; },
     // Plays a note at a place in the picture. Change `note.freq` of what comes back to bend it while it rings.
     play(note, { x, y }, force = 0.5, delay = 0) {
       const at = { note: { ...note }, a: { x, y }, b: { x, y }, bend: null };
@@ -894,7 +1034,7 @@
     button(text, onclick, attributes = {}) {
       const button = Object.assign(document.createElement('button'), { textContent: text, onclick() { wakeAudio(); onclick(button); } });
       Object.assign(button, attributes);
-      $('tools').append(button);
+      $('own').append(button);
       return button;
     },
     choice(text, key, options, use) {
@@ -904,7 +1044,7 @@
       if (kept(key) in options) list.value = kept(key);
       list.onchange = () => { keep(key, list.value); use(list.value); };
       label.append(list);
-      $('tools').append(label);
+      $('own').append(label);
       use(list.value);
       return list;
     },
@@ -912,16 +1052,21 @@
 
   function leave() {
     if (!extra) return;
+    practice.end();
     extra.stop();
     extra = null;
-    $('tools').replaceChildren();
+    $('own').replaceChildren();
     silence();
     air.clear();
   }
 
   async function enter() {
     const name = game;
-    if (extra && extra === made[name]) return tell(extra.hint?.() ?? '', true);
+    if (extra && extra === made[name]) {
+      tell(extra.hint?.() ?? '', true);
+      if (mode === 'camera') practice.begin(name);
+      return;
+    }
     const { files, camera } = GAMES[name];
     try {
       if (!made[name]) {
@@ -940,24 +1085,28 @@
     extra.start();
     tell(extra.hint?.() ?? '', true);
     if (camera && mode !== 'camera') startCamera();
+    else if (mode === 'camera') practice.begin(name);
   }
 
   function pick(name) {
     if (name === game) return;
     if (!extra && game === 'strings' && mode !== 'start') shelf = air.strings.map(({ a, b }) => [{ ...a }, { ...b }]);
     leave();
+    practice.end();
+    past.length = 0;
     game = name;
     $('game').value = name;
     document.body.dataset.game = name;
-    air.setPulling(name === 'strings');
     try { history.replaceState(null, '', name === 'strings' ? location.pathname + location.search : `#${name}`); } catch { /* some file:// pages refuse */ }
     describe();
     if (mode === 'start') return;
     silence();
     air.clear();
     tell('');
-    if (name === 'strings') shelf.forEach(([a, b]) => air.add(a, b));
-    else enter();
+    if (name !== 'strings') return enter();
+    shelf.forEach(([a, b]) => air.add(a, b));
+    tell(stringsHint(), true);
+    if (mode === 'camera') practice.begin(name);
   }
 
   function describe() {
@@ -965,6 +1114,13 @@
     for (const text of document.querySelectorAll('#intro [data-for]')) text.hidden = text.dataset.for !== game;
     $('without-camera').hidden = Boolean(GAMES[game].camera);
   }
+
+  // The first time in a mode you practise it on the real thing. The very first time the page also learns your pinch.
+  const practice = AirPractice.create({
+    createFit, tell, undo, hands: () => air.hands, size: () => ({ width, height: height - barHeight() }), top: () => kit.top,
+    known: (key) => kept(key) !== null, keep: (key, value) => keep(key, value), setFit: (fit) => air.setFit(fit),
+    onChange(on) { $('skip').hidden = !on; buttonsAt = -Infinity; if (!on && mode === 'camera') tell(extra?.hint?.() ?? '', true); },
+  });
 
   // --- Recording ---------------------------------------------------------------
 
@@ -1003,16 +1159,17 @@
     wakeAudio();
     setMode('touch');
     if (game !== 'strings') { air.clear(); return enter(); }
-    tell(matchMedia('(pointer: coarse)').matches
-      ? 'Swipe across the strings. Put down two fingers to pull a new one.'
-      : 'Move across the strings to play. Drag to pull a new one.', true);
+    tell(stringsHint(), true);
   };
   $('camera').onclick = () => {
     wakeAudio();
     if (mode === 'camera') { stopCamera(); tell(''); } else startCamera();
   };
-  $('harp').onclick = () => { silence(); understood(); fillHarp(); };
-  $('clear').onclick = () => { silence(); air.clear(); extra?.clear?.(); };
+  $('harp').onclick = () => { remember(); silence(); understood(); fillHarp(); };
+  $('clear').onclick = () => { remember(); silence(); if (extra) extra.clear?.(); else air.clear(); };
+  $('undo').onclick = undo;
+  $('practise').onclick = () => { if (mode === 'camera') practice.begin(game, true); else tell('Practising needs the camera.', true); };
+  $('skip').onclick = () => practice.end();
   $('record').onclick = record;
   $('more').onclick = () => { $('more').ariaExpanded = String($('more').ariaExpanded !== 'true'); };
 
@@ -1048,6 +1205,9 @@
     list.onchange = () => { keep(key, list.value); use(); };
     use();
   }
+  $('shortcuts').checked = kept('shortcuts') === 'on';
+  $('shortcuts').onchange = () => keep('shortcuts', $('shortcuts').checked ? 'on' : 'off');
+  try { air.setFit(JSON.parse(kept('pinch'))); } catch { /* the usual pinch */ }
   $('game').onchange = () => { wakeAudio(); pick($('game').value); };
   for (const choice of document.querySelectorAll('#games input')) choice.onchange = () => pick(choice.value);
   const asked = location.hash.slice(1);

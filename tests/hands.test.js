@@ -28,7 +28,7 @@ test('a held string survives trembling, bad frames, short blackouts and a turned
   for (let seed = 1; seed <= 40; seed++) {
     const s = stage(seed);
     const string = s.air.add({ x: 200, y: 300 }, { x: 600, y: 300 });
-    s.show([hand(s.random, { x: 625, y: 300, gap: 1 })], 0);
+    for (let i = -7; i <= 0; i++) s.show([hand(s.random, { x: 625, y: 300, gap: 1 })], i * FRAME);
     for (let i = 1; i <= 90; i++) {
       const lost = (i > 40 && i < 50) || s.random() < 0.02;
       const bad = s.random() < 0.04 ? 0.5 : 0.12;
@@ -38,7 +38,8 @@ test('a held string survives trembling, bad frames, short blackouts and a turned
       else s.show([], i * FRAME);
     }
     drops += s.count('let-go');
-    if (!process.env.OLD) assert.ok(Math.abs(string.b.x - (600 + 100 * Math.sin(6))) < 25, `held end at ${string.b.x}`);
+    // The end keeps the distance it had to the fingers when they closed.
+    if (!process.env.OLD) assert.ok(Math.abs(string.b.x - (600 + 100 * Math.sin(6))) < 40, `held end at ${string.b.x}`);
   }
   c.diagnostic(`dropped ${drops} times in 40 runs of 3 s`);
   assert.equal(drops, 0);
