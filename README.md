@@ -9,17 +9,33 @@ Pull strings out of the air with your hands and play them in front of your webca
 [![Test](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-![Two tracked hands pull three strings and strum them, in four looks](docs/demo.webp)
+![Hands pinch and pull three strings, flick through them and retune one](docs/demo.webp)
 
 </div>
 
-The demo is the real page with scripted hands on a plain background. With your camera on, you see yourself instead.
+The demo is the real page with scripted hands and a drawn figure. With your camera on, you see yourself instead.
 
 ## How to play
 
+One pinch does everything, in every mode and with either hand:
+
+| Your hand | What it does |
+| --- | --- |
+| Open | Points. What you can take lights up |
+| Pinch thumb and index finger | Takes what is lit, or starts something new in an empty spot |
+| Move while you pinch | Pulls, moves or draws |
+| Open again | Lets go |
+| Pinch over a button at the top or bottom | Presses it. On a list it picks the next choice |
+
+The ring at your fingers closes as they close. If the camera loses your hand, what you hold waits up to a second for it to come back. Undo takes back the last step, also after Clear (or press Cmd/Ctrl+Z).
+
+The first time you practise each mode for a moment, and the page learns how your own pinch looks. You can skip it, and do it again from More.
+
+In Strings:
+
 | To do this | With your hands | With a mouse | On a touchscreen |
 | --- | --- | --- | --- |
-| Pull a string | Pinch thumb and index finger on both hands, move them apart, let go | Drag | Put down two fingers, lift them |
+| Pull a string | Pinch, pull, open. A second hand can take the other end | Drag | Put down two fingers, lift them |
 | Play | Flick a fingertip through it | Move across it | Swipe across it |
 | Retune | Pinch one end and move it | Drag one end | Drag one end |
 | Bend and snap | Pinch the middle, pull, let go | Drag the middle | Drag the middle |
@@ -39,43 +55,35 @@ The pictures show the real page with scripted hands. A drawn figure stands in fo
 
 ### Panes
 
-| To do this | With your hands |
-| --- | --- |
-| Stretch a pane | Hold up both hands with thumb and index finger apart. Spread your other fingers for more faces |
-| Leave it in the air | Pinch with both hands |
-| Move, turn, resize, throw | Pinch it with one or two hands |
-| Next effect | Clap |
-| Fill the whole picture | Pull a pane past the edges |
-| Take a photo | Pinch in an empty spot with one hand and pull |
-| Clear everything | Wave an open hand across the picture |
+Pinch, pull and open to make a pane that shows the camera as thermal, hatching, halftone, characters, glass, glow or a second ago. Pinch a pane to move or throw it, and take it with two hands to turn and resize it. Pull one past the edges to fill the whole picture. Photo takes a picture after three seconds and hangs it in the air.
 
-The effects are thermal, hatching, halftone, characters, glass, glow and a second ago. With a mouse, drag to make a pane. This mode needs a camera.
+Hold up both hands with thumb and index finger apart and a strip hangs between them. Pinch with both to leave it there. This mode needs a camera.
 
 ### Vanish
 
-Point with one finger, draw a shape and open your hand. Inside it you see the room without you. The edges are strings that you can play, and you can pinch a corner or the inside to move it. The page learns the room while you move about, so there is no photo of an empty room to take first. Striped parts have not been seen yet: step aside for a moment. This mode needs a camera.
+Pinch, draw a shape and open your fingers. Inside it you see the room without you. The edges are strings that you can play, and you can pinch a corner or the inside to move it. The page learns the room while you move about, so there is no photo of an empty room to take first. Striped parts have not been seen yet: step aside for a moment. This mode needs a camera.
 
 ### Tree
 
-Seven gestures build a Christmas tree, and each one adds a layer of music.
+Seven parts build a Christmas tree: floor, tree, star, lights, presents, reindeer and snow. The next one waits beside the tree. Pinch it, or drag it with a mouse, and bring it to the dark shape. Each part adds a layer of music.
 
-| Part | Gesture |
-| --- | --- |
-| Floor | Hold up an open hand |
-| Tree | Draw circles with your index finger, going up |
-| Star | Pinch at the top |
-| Lights | Draw circles going down |
-| Presents | Hold up two open hands |
-| Reindeer | Make a heart with both hands |
-| Snow | Make a fist and open it |
-
-Then beat time with one hand and Jingle Bells follows you. Without a camera, use the button at the top, the space bar or a tap. Drag to turn the tree.
+Then pinch on every beat, or beat time with one hand, and Jingle Bells follows you. The space bar and a tap work too. Drag in an empty spot to turn the tree.
 
 ### Table tennis
 
-Your open hand is the racket. Games go to 11 with two serves each, and the rival is bound by the same physics as you. Choose how good the rival is and how much help you get with aiming. After each point the page says what went wrong. Every hit in a rally plays the next note of the scale.
+Move your hand and the racket follows. It swings by itself and helps you over the last bit to the ball; moving into the ball steers it. Pinch to serve. Games go to 11 with two serves each, and the rival is bound by the same physics as you. After each point the page says what went wrong. Every hit in a rally plays the next note of the scale.
 
-For better control, print [the marker sheet](print/markers.pdf) at 100%, glue strip A front and A back to the two sides of something light with a handle, and set Racket to Printed. If a swing hides the markers, your hand takes over. A mouse or a finger on the screen works too.
+Set Racket to Real swing to play with your open hand and your own strokes. For the best control, print [the marker sheet](print/markers.pdf) at 100%, glue strip A front and A back to the two sides of something light with a handle, and set Racket to Printed. A mouse or a finger on the screen works too.
+
+### Gesture shortcuts
+
+Turn on Gesture shortcuts under More for the special gestures. They are off at first, because they are easy to make by accident.
+
+| Mode | Gesture |
+| --- | --- |
+| Panes | Clap for the next effect. Wave an open hand across the picture to clear everything |
+| Vanish | Point with one finger to draw, open your hand to finish |
+| Tree | Open hand: floor. Circles going up: tree. Pinch at the top: star. Circles again: lights. Two open hands: presents. Heart: reindeer. Fist that opens: snow |
 
 ## Sounds and looks
 
@@ -113,7 +121,9 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 
 | Part | What it does |
 | --- | --- |
-| `strings.js` | Notes, strings, pinches, crossings and the pluck. No page needed, so the tests cover it |
+| `strings.js` | Notes, strings, crossings and the pluck. No page needed, so the tests cover it |
+| `pointer.js` | Turns hands into pointers: pinch, aim, hold and what happens when the camera loses you |
+| `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
@@ -122,11 +132,14 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `gl.js` | The graphics layer for Panes and Vanish |
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
+| `record.html` | Records the points of your hands, to test all this on real movements |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
 
 The camera is always a little late. When a finger is moving fast, the path is extended by the measured delay, up to 40 ms, so the note comes closer to the moment you touch the string. Points are steadied with the [One Euro filter](https://gery.casiez.net/1euro/). Folded fingers, resting fingers and slow drifting do not play.
+
+Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
 Every pluck of the air string is made on the spot with the [Karplus-Strong algorithm](https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis) from 1983: a burst of noise runs around a delay line and is averaged on each lap. Where you hit the string changes the overtones. The room echo is generated too. The other instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL), tuned and shortened.
 
@@ -145,12 +158,12 @@ Measured on a MacBook Air M4 with a phone-sized page, a CPU slowed down four tim
 | Pictures per second | 25 | 60 |
 | Work per picture | 33.5 ms | 0.2 to 0.6 ms |
 
-The other modes in 3.0, measured the same way. Strings still needs 0.4 ms:
+The other modes, measured the same way in 4.0. Strings needs 0.5 ms, as 3.0 did in the same run:
 
 | | Panes | Vanish | Tree | Table tennis |
 | --- | --- | --- | --- | --- |
 | Pictures per second | 60 | 60 | 60 | 60 |
-| Work per picture | 1.0 ms | 0.9 ms | 1.5 ms | 1.6 ms |
+| Work per picture | 1.7 ms | 1.5 ms | 1.8 ms | 2.7 ms |
 
 The work is that of the processor. The graphics chip was the one of the M4, not of a phone.
 
@@ -176,8 +189,9 @@ Add `?fps` to the address to see the numbers on your own device.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
-- The new modes were tested with scripted hands, a short clip of one person and made pictures of the printed racket. Not yet with a real printed racket.
+- The controls were tested with scripted hands in every mode. Not yet with recordings of real hands or a real printed racket.
 - Vanish needs a camera that stands still. After it moves, the room is learned again.
+- A pinch with your fingers pointing straight at the camera is hard to see. Hold your hand a little sideways.
 - Table tennis runs at three quarters of real speed, because a camera sees your swing a little late.
 - The camera needs an internet connection the first time, and so do the recorded instruments.
 - Opened by double-click, the page loads its instruments, table tennis sounds and marker reader from the live site.

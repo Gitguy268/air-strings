@@ -202,10 +202,10 @@ AirModes.tree = async (kit) => {
   const tokens = {
     floor: () => { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 24), solid('#a8764a'), [0, 0, 0], [0.5, 0, 0]), part(new THREE.TorusGeometry(0.62, 0.05, 6, 40), solid('#e8c07a'), [0, 0.05, 0.02], [Math.PI / 2 + 0.5, 0, 0])); return g; },
     tree: () => { const g = new THREE.Group(); for (const [y, r] of [[-0.25, 0.52], [0.1, 0.4], [0.42, 0.27]]) g.add(part(new THREE.ConeGeometry(1, 1, 12), solid('#3fae5a'), [0, y, 0], [0, 0, 0], [r, 0.55, r])); g.add(part(rod, solid('#8a5a30'), [0, -0.62, 0], [0, 0, 0], [0.09, 0.25, 0.09])); return g; },
-    star: () => star.clone(),
+    star: () => { const g = new THREE.Group(); const copy = star.clone(); copy.visible = true; copy.position.set(0, 0, 0); copy.scale.setScalar(1.35); g.add(copy); return g; },
     lights: () => { const g = new THREE.Group(); BULBS.forEach((c, i) => { const u = (i - 2) / 2; g.add(part(ball, new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.4) }), [u * 0.62, 0.3 * u * u - 0.1, 0], [0, 0, 0], [0.13, 0.13, 0.13])); }); return g; },
-    presents: () => { const g = new THREE.Group(); const gift = presents[0].gift.clone(); gift.position.set(0, -0.35, 0); gift.rotation.set(0.25, 0.6, 0); gift.scale.setScalar(1.35); g.add(gift); return g; },
-    reindeer: () => { const g = new THREE.Group(); const deer = herd[0].deer.clone(); deer.visible = true; deer.position.set(0, -0.6, 0); deer.scale.setScalar(0.62); g.add(deer); return g; },
+    presents: () => { const g = new THREE.Group(); const gift = presents[0].gift.clone(); gift.position.set(0, -0.35, 0); gift.visible = true; gift.rotation.set(0.25, 0.6, 0); gift.scale.setScalar(1.35); g.add(gift); return g; },
+    reindeer: () => { const g = new THREE.Group(); const deer = herd[0].deer.clone(); deer.visible = true; deer.position.set(0, -0.6, 0); deer.rotation.set(0, 0, 0); deer.scale.setScalar(0.62); g.add(deer); return g; },
     snow: () => { const g = new THREE.Group(); for (const [x, y, r] of [[-0.36, 0, 0.27], [0, 0.12, 0.38], [0.38, 0, 0.29]]) g.add(part(ball, solid('#ffffff', { emissive: '#8899aa' }), [x, y, 0], [0, 0, 0], [r, r * 0.8, r])); return g; },
   };
   const shade = new THREE.MeshBasicMaterial({ color: '#4c6672' });
@@ -216,7 +216,7 @@ AirModes.tree = async (kit) => {
   const REACH = 74;
 
   const clampTo = (p) => ({ x: Math.min(kit.width - 80, Math.max(80, p.x)), y: Math.min(kit.floor - 80, Math.max(kit.top + 80, p.y)) });
-  const home = () => clampTo({ x: kit.width * (kit.width < kit.height ? 0.8 : 0.79), y: kit.floor * (kit.width < kit.height ? 0.22 : 0.52) });
+  const home = () => clampTo({ x: kit.width * (kit.width < kit.height ? 0.8 : 0.79), y: kit.floor * (kit.width < kit.height ? 0.34 : 0.52) });
   function goal() {
     spot.set(...GOALS[token.id]).project(camera);
     return clampTo({ x: (spot.x + 1) / 2 * kit.width, y: (1 - spot.y) / 2 * kit.height });

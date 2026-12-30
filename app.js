@@ -263,7 +263,7 @@
         endBow(e.string);
         break;
       case 'pull':
-        say('both hands pinch', 'pull a string', '#ff8a73');
+        say('pinch and move', 'pull a string', '#ff8a73');
         break;
       case 'let-go':
         say(`let go, ${Math.round(e.length)} px`, `string ${e.string.id} is ${flat(e.string.note.name)}`, colourOf(e.string));
@@ -521,7 +521,8 @@
   function buttonAt(p, now) {
     if (now - buttonsAt > 300) {
       buttonsAt = now;
-      buttons = [...document.querySelectorAll('#tools :is(button, select, input), #controls :is(button, select, input)')]
+      // Not the camera button: without a camera your hands could not press it again.
+      buttons = [...document.querySelectorAll('#tools :is(button, select, input), #controls :is(button:not(#camera), select, input)')]
         .map((element) => ({ element, box: (element.closest('label') ?? element).getBoundingClientRect() })).filter(({ element, box }) => box.width && !element.disabled);
     }
     const [x, y] = [p.x * ratio, p.y * ratio];
