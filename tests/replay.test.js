@@ -8,6 +8,8 @@ const { QUIET, read, handsOf, learn } = require('./recordings.js');
 
 const recordings = read();
 const second = process.env.HALF !== 'first';
+// The ring in record.html fills up to the tone, so people pinch before it: on the phone often half a second.
+const EARLY = Number(process.env.EARLY ?? 700);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // The flick part again with a real string where the line was: does it sound on each tone, and does it stay in place?
@@ -66,12 +68,15 @@ function score(parts) {
       continue;
     }
     const pairs = part.cues.filter((c) => c.want === 'pinch').map((c) => ({ ...c, open: part.cues.find((o) => o.want === 'open' && o.t > c.t) }));
+    const used = new Set();
     pairs.forEach((cue, i) => {
-      if (!mine(i, pairs.length)) return;
       const need = part.id === 'both' ? 2 : 1;
-      // People are a little early or late with a tone.
-      const hits = downs.filter((e) => e.t > cue.t - 350 && e.t < cue.open.t + 250);
-      const seen = Math.min(need, new Set(hits.map((e) => e.id)).size);
+      // Every pinch counts for one tone only.
+      const hits = [];
+      for (const e of downs) if (!used.has(e) && hits.length < need && e.t > cue.t - EARLY && e.t < cue.open.t + 250 && !hits.some((h) => h.id === e.id)) hits.push(e);
+      hits.forEach((e) => used.add(e));
+      if (!mine(i, pairs.length)) return;
+      const seen = hits.length;
       sum.cues += need;
       sum.seen += seen;
       if (seen < need) missed[part.id] = (missed[part.id] ?? 0) + need - seen;

@@ -7,8 +7,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
 const out = process.env.OUT ?? path.join(root, 'pinch-net');
-// pointer.js wants a network before there is one. This one always says 0.5.
-if (!fs.existsSync(path.join(root, 'pinch-net.js'))) fs.writeFileSync(path.join(root, 'pinch-net.js'), 'module.exports = { mean: [], scale: [], layers: [{ w: [[]], b: [0] }] };\n');
+// pointer.js follows the hands here. With this network, which always says 0.5, the result does not depend on the last one.
+const blank = path.join(root, 'pinch-net.js');
+if (!fs.existsSync(blank)) fs.writeFileSync(blank, '');
+require.cache[require.resolve(blank)] = { id: blank, filename: blank, loaded: true, exports: { mean: [], scale: [], layers: [{ w: [[]], b: [0] }] } };
 const { describe } = require('../pinch.js');
 const { FIT, palmOf, createHands } = require('../pointer.js');
 const { read, learn, handsOf, secondFrom, QUIET } = require('../tests/recordings.js');
