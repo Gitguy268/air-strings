@@ -248,10 +248,11 @@
 
     function up(id, p, { t }) {
       const h = held.get(id);
-      if (!h) return;
+      if (!h) return false;
       if (h.grip) move(id, p);
       held.delete(id);
       if (h.grip) drop(h.grip, t);
+      return !!h.grip;
     }
 
     // In place of the strings, something else can take the hands: a mode, or a button on the screen.

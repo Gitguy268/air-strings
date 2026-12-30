@@ -2,9 +2,14 @@
 // aimed and what happens when the camera loses you are decided here, so every mode behaves the same.
 (function (root) {
   'use strict';
+  const { PAST_MS, describe, run } = typeof module !== 'undefined' ? require('./pinch.js') : root.AirPinch;
 
   // Gap between thumb and index as a share of the palm. These fit most hands; the practice round measures yours.
   const FIT = { on: 0.25, off: 0.45 };
+  // How sure the network in pinch.js must be to press, and how unsure to let go.
+  const SURE = 0.8;
+  const UNSURE = 0.3;
+  const OPEN_MS = 70;
   const WIDE = 0.8;
   // Speeds are for a palm of 100, so a hand close to the camera behaves the same as one further away.
   const PALM = 100;
@@ -14,8 +19,6 @@
   const GAP_MS = 150; // longer without a picture than this counts as out of sight
   const SURE_MS = 150; // a hand must be in view this long before it can press
   const AFTER_PINCH_MS = 250;
-  const RUSH = 7; // palms per second: a hand this fast is swinging or waving, and its blurred fingers look closed
-  const LET_GO = 0.3; // fingers that opened this much since they were closed let go, also when they never open wide
   const MAX_DELAY_MS = 40;
   const TIPS = [4, 8, 12, 16, 20];
 
@@ -40,7 +43,7 @@
     point.y += (to.y - point.y) * step;
   }
 
-  // `to` gets down(id, point, more), move(id, point) and up(id, point); more is { aim, reach, hand, t }.
+  // `to` gets down(id, point, more), move(id, point) and up(id, point), which returns false if it held nothing; more is { aim, reach, hand, t }.
   // flick(from, to, dt, t, more) gets the path of every stretched fingertip of an open hand.
   function createHands({ to, flick = () => {}, emit = () => {} }) {
     let hands = [];
@@ -84,7 +87,7 @@
         if (!hand) {
           hand = {
             id: nextId++, side, world, seen: t, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
-            pinched: gap < fit.off, low: gap, armed: false, held: false, frozen: null, open: 0, quiet: 0, trace: [], point: mid(points[4], points[8]),
+            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
           };
           hands.push(hand);
           emit({ type: 'new-hand', hand });
@@ -92,25 +95,31 @@
         }
         const dt = t - hand.seen;
         if (dt <= 0) return;
-        const before = { raw: hand.raw, gap: hand.gap, bent: hand.bent };
+        let before = { raw: hand.raw, gap: hand.gap, bent: hand.bent, t: hand.seen };
         hand.palm += (palmNow - hand.palm) * 0.3;
         if (dt > GAP_MS) {
           // Back in sight. What it held stays there until it is clear that the fingers are still closed.
           if (hand.held) hand.frozen ??= hand.point;
           hand.steady = still();
           hand.trace = [];
+          hand.past = [];
         } else {
           hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
         }
         Object.assign(hand, { raw: points, world, seen: t, gap, bent });
+        hand.past.push({ t, points, palm: palmNow, gap });
+        while (t - hand.past[0].t > PAST_MS) hand.past.shift();
         const wasPinched = hand.pinched;
         grip(hand, t);
-        if (hand.pinched || wasPinched || t < hand.quiet || dt > 120) return;
+        if (hand.pinched && hand.open === null) hand.shut = { raw: points, gap, bent, t };
+        if (hand.pinched || t < hand.quiet || dt > 120) return;
+        // Fingers that open play what they pass, from the last picture in which they were closed.
+        if (wasPinched && hand.shut) before = hand.shut;
         // Thumb and index closing in to take hold of something do not play it on the way.
         const closing = gap < 0.65 && gap < before.gap - 0.05;
         TIPS.forEach((tip, k) => {
           if ((k < 2 && closing) || (bent[k] && before.bent[k])) return;
-          flick(before.raw[tip], points[tip], dt, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
+          flick(before.raw[tip], points[tip], t - before.t, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
         });
       });
 
@@ -139,12 +148,12 @@
       hand.point = mid(steady[4], steady[8]);
       trace.push({ t, gap, point: hand.point });
       while (t - trace[0].t > 350) trace.shift();
-      hand.low = hand.pinched ? Math.min(hand.low, gap) : gap;
-      const off = hand.pinched ? Math.min(fit.off, Math.max(hand.low + LET_GO, fit.on + 0.05)) : fit.off;
-      hand.open = gap > off ? hand.open + (gap > off + 0.15 ? 2 : 1) : 0;
-      if (!hand.open) hand.frozen = null;
-      // Letting go needs one picture that is wide open, three that are clearly open or five that are a little open.
-      const pinched = hand.pinched ? hand.open < 5 && gap < WIDE : gap < fit.on && Math.hypot(steady[5].vx, steady[5].vy) < RUSH * hand.palm;
+      const sure = run(describe(hand.past, fit));
+      hand.open = sure < UNSURE ? hand.open ?? t : null;
+      if (hand.open === null) hand.frozen = null;
+      // Letting go takes a second picture, and a moment unless the fingers are wide open: a wrong picture must not drop anything.
+      const open = hand.open !== null && t > hand.open && (t - hand.open >= OPEN_MS || gap > WIDE);
+      const pinched = hand.pinched ? !open : sure > SURE;
       if (!pinched && !hand.pinched) hand.armed ||= t - hand.since >= SURE_MS;
       if (pinched === hand.pinched) return;
       hand.pinched = pinched;
@@ -154,17 +163,18 @@
         hand.held = true;
         to.down(hand.id, hand.point, { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
       } else {
-        hand.quiet = t + AFTER_PINCH_MS;
-        release(hand, t, settled(hand));
+        // Letting go of something plays nothing. Opening empty fingers may: that is how many people flick.
+        if (release(hand, t, settled(hand))) hand.quiet = t + AFTER_PINCH_MS;
         emit({ type: 'unpinch', hand });
       }
     }
 
     function release(hand, t, point) {
-      if (!hand.held) return;
+      if (!hand.held) return false;
       hand.held = false;
-      to.up(hand.id, hand.frozen ?? point, { hand, t });
+      const took = to.up(hand.id, hand.frozen ?? point, { hand, t });
       hand.frozen = null;
+      return took !== false;
     }
 
     // Between two camera pictures hands and what they hold keep moving, so 30 camera pictures look like 60.

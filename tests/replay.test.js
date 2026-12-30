@@ -3,27 +3,12 @@
 // Compare with 3.0: AIR_STRINGS=/path/to/3.0/strings.js. Tune with HALF=first; the targets are judged on the second half.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { createAir } = require(process.env.AIR_STRINGS ?? '../strings.js');
-const { createFit, palmOf } = require('../pointer.js');
+const { QUIET, read, handsOf, learn } = require('./recordings.js');
 
-const folder = process.env.RECORDINGS ?? path.join(__dirname, '../recordings');
-const files = fs.existsSync(folder) ? fs.readdirSync(folder).filter((f) => f.endsWith('.json') && !f.startsWith('.')) : [];
+const recordings = read();
 const second = process.env.HALF !== 'first';
-// Not flick: people pluck by closing thumb and finger on the string, so that part is judged by what the string does.
-const QUIET = ['rest', 'talk', 'wave', 'reach', 'swing'];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-const handsOf = (part, frame) => frame.hands.map(({ side, points }) => ({
-  side,
-  points: Array.from({ length: 21 }, (_, i) => ({
-    x: part.box.x + (1 - points[i * 2] / 1e4) * part.box.w, y: part.box.y + points[i * 2 + 1] / 1e4 * part.box.h,
-  })),
-}));
-
-// The first recorder saved every camera picture two or three times, each one a little later. Only the first counts.
-const once = (parts) => parts.map((part) => ({ ...part, frames: part.frames.filter((f, i, all) => !i || part.frames.length < 45 * part.ms / 1000 || f.late < all[i - 1].late) }));
 
 // The flick part again with a real string where the line was: does it sound on each tone, and does it stay in place?
 function flicks(part, fit) {
@@ -41,18 +26,6 @@ function flicks(part, fit) {
     asked: cues.length, sounded: cues.filter((c) => plays.some((p) => p > c.t - 350 && p < c.t + 650)).length,
     same: air.strings.length === 1 && JSON.stringify([air.strings[0].a, air.strings[0].b]) === before,
   };
-}
-
-// The practice round: three pinches at the start of the recording.
-function learn(parts) {
-  const first = parts.find((p) => p.id === 'right');
-  const step = createFit();
-  for (const frame of first.frames) {
-    const [hand] = handsOf(first, frame);
-    const { fit } = hand ? step(dist(hand.points[4], hand.points[8]) / palmOf(hand.points)) : {};
-    if (fit) return fit;
-  }
-  return null;
 }
 
 function replay(part, fit) {
@@ -75,8 +48,7 @@ function dotAt(cue, open, t) {
   return { x: cue.x + (open.x - cue.x) * k, y: cue.y + (open.y - cue.y) * k };
 }
 
-function score(recording) {
-  const parts = once(recording.parts);
+function score(parts) {
   const fit = learn(parts);
   const sum = { cues: 0, seen: 0, minutes: 0, wrong: 0, drags: 0, dropped: 0, aims: 0, right: 0 };
   const missed = {};
@@ -112,10 +84,10 @@ function score(recording) {
   return { ...sum, missed, fit, flick: flicks(parts.find((p) => p.id === 'flick'), fit) };
 }
 
-test('recorded hands', { skip: files.length ? false : 'no recordings' }, async (c) => {
-  for (const file of files) {
-    await c.test(file, (d) => {
-      const s = score(JSON.parse(fs.readFileSync(path.join(folder, file))));
+test('recorded hands', { skip: recordings.length ? false : 'no recordings' }, async (c) => {
+  for (const { name, parts } of recordings) {
+    await c.test(name, (d) => {
+      const s = score(parts);
       const share = (a, b) => `${a} of ${b}`;
       d.diagnostic(`pinches on cue ${share(s.seen, s.cues)}; pinches without one ${(s.wrong / s.minutes).toFixed(1)} per minute; drags dropped ${share(s.dropped, s.drags)}; right spot ${share(s.right, s.aims)}; flicks that sound ${share(s.flick.sounded, s.flick.asked)}, string ${s.flick.same ? 'stays' : 'MOVED'}`);
       d.diagnostic(`where it went wrong ${JSON.stringify(s.missed)}, learned ${JSON.stringify(s.fit)}`);

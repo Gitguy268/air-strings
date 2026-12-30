@@ -560,8 +560,9 @@
     },
     up(id, p, more) {
       if (onButton.delete(id)) return;
-      if (extra) extra.pointer?.('up', p, asEvent(id, more)); else air.mine.up(id, p, more);
+      const held = extra ? extra.pointer?.('up', p, asEvent(id, more)) : air.mine.up(id, p, more);
       practice.on('up', p);
+      return held;
     },
   });
 

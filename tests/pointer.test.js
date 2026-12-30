@@ -11,7 +11,7 @@ function setup(seed = 1) {
   const log = [];
   const air = createAir((e) => log.push({ ...e, at: s.t }));
   const random = seeded(seed);
-  const pose = ({ x, y, gap = 1, ...more }) => hand(random, { gap, curl: [12, 16, 20], ...more, x: x + gap * (more.palm ?? 100) / 2, y });
+  const pose = ({ x, y, gap = 1, ...more }) => hand(random, { gap, curl: [12, 16, 20], ...more, x, y, mid: true });
   const s = {
     air, log, t: 0,
     count: (type) => log.filter((e) => e.type === type).length,
