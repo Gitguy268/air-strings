@@ -5,9 +5,32 @@ https://www.instagram.com/reel/DhhuCjoB6ds/
 The code was written from scratch. No footage, sound or code from the video is in this repository.
 This project is not affiliated with yurii17k.
 
+The other modes began with these videos. Ideas only, nothing from them is in this repository:
+- Panes: https://www.instagram.com/reel/Dgumwtuposv/ by elivtley and
+  https://www.instagram.com/reel/Db-CWglpfpr/ by ciakk_kiim
+- Tree: https://www.instagram.com/reel/Df83WTfBx9T/ by lilian.chiuuu
+- Vanish: https://www.instagram.com/reel/DhN8UqqJAio/ and https://github.com/AliAgabalayev/ActiveSight,
+  which has no licence, so no code was used.
+
 Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
+- The selfie segmenter model by Google: Apache-2.0. Loaded by Vanish from storage.googleapis.com. Not included here.
+- three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree and Table tennis from cdn.jsdelivr.net. Not
+  included here.
+- 3d-pong by Ali Agabalazade, https://github.com/AliAgabalayev/3d-pong at commit 5cf525d: MIT, full text below.
+  pong-physics.js is a port of its physics, rival, rules and aiming help, markers.js follows its marker strip, and
+  print/markers.pdf is copied unchanged.
+- js-aruco2 (vendor/js-aruco2) by Damiano Falcioni and Juan Mellado,
+  https://github.com/damianofalcioni/js-aruco2 at commit 0491d5d: MIT, with parts from ArUco and OpenCV (BSD), see
+  vendor/js-aruco2/LICENSE.txt.
+- The sounds in clicks/ are CC0 1.0 recordings from freesound.org: 628635 and 628636 by el_boss, 418555 by
+  14FPanskaBubik_Lukas, 580967 by PelicanPolice and 376006 by Kinoton. Cut by 3d-pong, shortened here.
+- The room in docs/modes.webp is "Living room" by Carlos ZGZ, https://www.flickr.com/photos/carloszgz/15246771173/:
+  CC0 1.0.
+- The distance to a polygon in modes/panes.js and modes/vanish.js follows code by Inigo Quilez,
+  https://iquilezles.org/articles/distfunctions2d/: MIT, copyright Inigo Quilez, same terms as below.
+- "Jingle Bells" by James Lord Pierpont (1857) is in the public domain.
 - Anybody (fonts/anybody.woff2) by The Anybody Project Authors: SIL Open Font License 1.1, see
   fonts/OFL-anybody.txt.
 - Goudy Bookletter 1911 (fonts/goudy-bookletter-1911.woff2, fewer characters than the original) by Barry
@@ -17,3 +40,27 @@ Third-party parts keep their own licences:
 
 Ideas, no code:
 - The One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel (CHI 2012).
+
+3d-pong licence:
+
+MIT License
+
+Copyright (c) 2026 Ali Agabalazade
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -380,7 +380,7 @@ AirModes.tree = async (kit) => {
     if (nextButton) nextButton.textContent = current < STEPS.length ? `Next: ${STEPS[current].name.toLowerCase()}` : 'Start again';
   }
   const hint = () => (current < STEPS.length ? (kit.camera ? STEPS[current].hint : 'Press the button at the top, or the space bar, for each next part. Drag to turn the tree.')
-    : kit.camera ? 'Now conduct: beat time with one hand and Jingle Bells follows you.' : 'Press the space bar on every beat to play Jingle Bells.');
+    : kit.camera ? 'Now conduct: beat time with one hand and Jingle Bells follows you.' : 'Tap the picture or press the space bar on every beat to play Jingle Bells.');
 
   function complete(at = { x: kit.width / 2, y: kit.height / 2 }) {
     want[STEPS[current].id] = 1;
@@ -460,8 +460,13 @@ AirModes.tree = async (kit) => {
   let mouseBeat = createBeat();
   function pointer(type, p, e) {
     const before = drag?.p ?? p;
-    if (type === 'down') { drag = { p, t: e.timeStamp }; touch('mouse', p, 1200); return; }
-    if (type === 'up') { drag = null; return; }
+    if (type === 'down') { drag = { p, from: p, t: e.timeStamp }; touch('mouse', p, 1200); return; }
+    if (type === 'up') {
+      const tap = drag && e.timeStamp - drag.t < 350 && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) < 12;
+      drag = null;
+      if (tap && current === STEPS.length) key(' ');
+      return;
+    }
     if (drag) { turnTo += (p.x - before.x) / kit.width * 5; drag.p = p; return; }
     touch('mouse', p, 1200);
     if (current === STEPS.length) { const s = mouseBeat(p.y, e.timeStamp, 110); if (s) beat(s, p); }

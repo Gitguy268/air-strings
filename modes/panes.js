@@ -349,7 +349,7 @@ AirModes.panes = (kit) => {
   // An open hand that crosses more than half the picture in one go wipes everything away.
   function sweep(hand, t, now) {
     const wrist = hand.steady[0];
-    const quick = Math.abs(wrist.vx) > 1.7 * kit.width && Math.abs(wrist.vx) > 2 * Math.abs(wrist.vy);
+    const quick = Math.abs(wrist.vx) > 1.3 * kit.width && Math.abs(wrist.vx) > 2 * Math.abs(wrist.vy);
     const start = sweeps.get(hand.id);
     if (!quick || (start && Math.sign(wrist.vx) !== start.way)) return sweeps.delete(hand.id);
     if (!start) return sweeps.set(hand.id, { x: wrist.x, way: Math.sign(wrist.vx) });

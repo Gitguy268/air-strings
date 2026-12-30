@@ -17,5 +17,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: for f in *.js; do node --check "$f"; done
+      - run: for f in *.js modes/*.js; do node --check "$f"; done
       - run: node --test
