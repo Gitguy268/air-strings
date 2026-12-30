@@ -101,6 +101,12 @@ There are four looks: real strings, a printed songbook, old hi-fi hardware, and 
 
 ![The four looks](docs/looks.png)
 
+## Fast hand tracking
+
+Hand tracking under More is set to Normal. Pick Fast when your hands move faster than the page can follow, above all on a phone. Between two answers of MediaPipe a second, small network then follows your hands to the newest camera picture. It also holds on to a hand for a moment when a swing smears it.
+
+The first time it downloads about 4 MB, most of it the program that runs the network, and it uses more battery. If it does not load or is too slow on your device, the page goes back to Normal. With the printed racket in Table tennis the page always uses Normal.
+
 ## Run it locally
 
 Download the repository and open `index.html`. There is nothing to install or build. If your browser does not allow the camera for local files, serve the folder and open http://localhost:8017:
@@ -126,6 +132,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pinch.js`, `pinch-net.js` | The small network that recognises a pinch, and its weights |
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
+| `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads when you pick it |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
@@ -133,8 +140,9 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `gl.js` | The graphics layer for Panes and Vanish |
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
-| `record.html` | Records the points of your hands, to test all this on real movements |
+| `record.html` | Records the points of your hands, and the video if you ask for it, to test all this on real movements |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
+| `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
@@ -142,6 +150,10 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 The camera is always a little late. When a finger is moving fast, the path is extended by the measured delay, up to 40 ms, so the note comes closer to the moment you touch the string. Points are steadied with the [One Euro filter](https://gery.casiez.net/1euro/). Folded fingers, resting fingers and slow drifting do not play.
 
 Whether you pinch is decided by a network of 529 numbers. It looks at the gap between thumb and index finger, the shape of the hand and how both moved in the last quarter of a second, so fingers that come close while you talk or wave do not count. It takes about 2 microseconds per hand.
+
+With Fast hand tracking, a network of 226,365 numbers gets two small grey pictures: your hand in the last picture that MediaPipe answered, and your hand now. It says how far each of the 21 points moved and how sure it is about that. An answer that comes late is followed through all pictures since then, so mistakes do not pile up. MediaPipe's own answers still decide whether you pinch, because they have the fingers more exact. The network runs in [ONNX Runtime Web](https://onnxruntime.ai) on the processor, so that it does not wait for MediaPipe on the graphics chip.
+
+The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
@@ -195,6 +207,19 @@ With photos of many other people (hand points from [HaGRID v2](https://github.co
 | OK signs seen as a pinch | 523 of 533 | 532 of 533 |
 | Other gestures seen as a pinch | 40 of 9234 | 15 of 9234 |
 
+Fast hand tracking on 13 people it had never seen, with the checked points of [VERA-Hand](https://github.com/GibranBenitez/VERA-Hand). The videos were played back with the delay measured on a Mac (one picture) and on an iPhone (five pictures, two answers in five pictures). The numbers say how far the fingertips are off on average at the moment of the picture, in widths of a palm:
+
+| | Normal | Optical flow, without a network | Fast |
+| --- | --- | --- | --- |
+| Delay of the phone, all 9,784 hands | 0.62 | 0.30 | 0.20 |
+| Delay of the phone, blurred hands | 1.02 | 0.43 | 0.24 |
+| Delay of the Mac, all 10,284 hands | 0.26 | 0.20 | 0.16 |
+| Delay of the Mac, blurred hands | 0.43 | 0.29 | 0.21 |
+
+Hands that MediaPipe did not find just before are left out: 8% on the phone and 4% on the Mac. On sharp pictures optical flow is as good as the network.
+
+Pinches do not get faster. On five people kept out of the training, with the delay of the phone, both ways saw them about 200 ms after the fact, Fast 48 of 130 and Normal 43, each with 15 extra. These people were not asked to pinch, so the numbers only compare the two.
+
 With scripted hands that tremble like real tracking (`tests/hands.test.js`):
 
 | | 1.0 | 2.0 |
@@ -207,7 +232,7 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On a real phone only the recorder has run so far, not the modes themselves.
+- On a real phone only the recorder has run so far, not the modes themselves. Fast hand tracking was tested with videos of other people and in desktop browsers, not on a phone and not yet by playing.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
