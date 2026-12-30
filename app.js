@@ -613,6 +613,7 @@
     }
     g.setLineDash([]);
     g.globalAlpha = 1;
+    if (string.plain) return;
     drawEnd(a, string);
     drawEnd(b, string);
 

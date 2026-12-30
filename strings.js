@@ -111,13 +111,22 @@
     let pulling = true;
 
     const length = (s) => dist(s.a, s.b);
-    const tune = (s) => { s.note = noteFor(length(s), scale); };
+    // A string with a `step` keeps that step of the scale whatever its length.
+    const tune = (s) => { s.note = s.step === undefined ? noteFor(length(s), scale) : noteAt(s.step, scale); };
 
-    function add(a, b) {
-      const s = { id: nextId++, a: { ...a }, b: { ...b }, bend: null, bow: null, hitAt: -Infinity, hit: null };
+    function add(a, b, more = {}) {
+      const s = {
+        ...more, id: nextId++, a: { ...a }, b: { ...b }, bend: null, bow: null, hitAt: -Infinity, hit: null };
       tune(s);
       strings.push(s);
       return s;
+    }
+
+    function remove(s) {
+      const at = strings.indexOf(s);
+      if (at < 0) return;
+      strings.splice(at, 1);
+      emit({ type: 'remove', string: s });
     }
 
     function play(s, speed, along, t, delay = 0) {
@@ -198,8 +207,7 @@
 
     function drop(grip, t) {
       const s = grip.string;
-      const at = strings.indexOf(s);
-      if (at < 0) return;
+      if (!strings.includes(s)) return;
       if (grip.part === 'bend') {
         if (!s.bend) return;
         const along = clamp(project(s.bend, s.a, s.b), 0.02, 0.98);
@@ -209,8 +217,7 @@
       } else if (hands.some((h) => h.grip?.string === s)) {
         return; // the other hand still holds it
       } else if (length(s) < REMOVE_BELOW) {
-        strings.splice(at, 1);
-        emit({ type: 'remove', string: s });
+        remove(s);
       } else {
         emit({ type: 'let-go', string: s, length: length(s) });
       }
@@ -352,7 +359,7 @@
     }
 
     return {
-      strings, add, path, grab, drag, drop, track, glide, clear, harp, play,
+      strings, add, remove, path, grab, drag, drop, track, glide, clear, harp, play,
       get hands() { return hands; },
       setScale(name) { scale = name; strings.forEach(tune); },
       setBowed(on) { bowed = on; },
