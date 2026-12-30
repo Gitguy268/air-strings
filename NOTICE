@@ -16,6 +16,12 @@ Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
 - The selfie segmenter model by Google: Apache-2.0. Loaded by Vanish from storage.googleapis.com. Not included here.
+- ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net when you pick Fast hand tracking. Not
+  included here.
+- models/fast-hands.onnx was trained for this project on IPN Hand and IPN HandS by Gibran Benitez-Garcia, Jesus
+  Olivares-Mercado, Gabriel Sanchez-Perez, Keiji Yanai and Hiroki Takahashi, https://gibranbenitez.github.io/IPN_Hand/:
+  CC BY 4.0. Tested on VERA-Hand by Gibran Benitez-Garcia and Hiroki Takahashi,
+  https://github.com/GibranBenitez/VERA-Hand: MIT. No pictures or points of these sets are in this repository.
 - three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree and Table tennis from cdn.jsdelivr.net. Not
   included here.
 - 3d-pong by Ali Agabalazade, https://github.com/AliAgabalayev/3d-pong at commit 5cf525d: MIT, full text below.
@@ -39,6 +45,7 @@ Third-party parts keep their own licences:
   contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
 
 Ideas, no code:
+- Following points through video, as TAPIR and TAPNext do: https://github.com/google-deepmind/tapnet (Apache-2.0).
 - The One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel (CHI 2012).
 
 3d-pong licence:

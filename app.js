@@ -294,6 +294,9 @@
   let lastTip = 0;
   let awake = null;
   const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '' };
+  let fast = null; // follows the hands between two answers of the tracker, or null for Normal
+  let loadingFast = null;
+  const fastMs = []; // how long it took over the last pictures
 
   const stringsHint = () => (mode === 'camera' ? 'Pinch thumb and index finger, pull, and open them: a string. Flick a finger through it to play.'
     : matchMedia('(pointer: coarse)').matches ? 'Swipe across the strings. Put down two fingers to pull a new one.'
@@ -357,6 +360,7 @@
       if (!cameraWanted) return;
       if (!extra) air.clear();
       setMode('camera');
+      useTracking();
       if (game !== 'strings') enter();
       else { tell(stringsHint(), true); practice.begin(game); }
     } catch (error) {
@@ -374,8 +378,39 @@
     document.body.classList.remove('seen');
     awake?.release().catch(() => {});
     awake = null;
+    fast?.forget();
     air.forgetHands(performance.now());
   }
+
+  // --- Fast hand tracking: an option, in fast.js. It loads when you pick it and the camera is on.
+
+  function normalTracking(why) {
+    fast?.close();
+    fast = null;
+    $('tracking').value = 'normal';
+    tell(`${why} Hand tracking is back to Normal.`);
+  }
+
+  async function useTracking() {
+    if ($('tracking').value !== 'fast') { fast?.close(); fast = null; return; }
+    if (fast || loadingFast || mode !== 'camera') return;
+    fastMs.length = 0;
+    try {
+      loadingFast = script('fast.js').then(() => AirFast.createFast(new URL(`${FILES}models/fast-hands.onnx`, location.href).href, {
+        onHands: (found) => onFast?.(found),
+        onFail(error) { console.error(error); normalTracking('Fast hand tracking stopped.'); },
+      }));
+      const made_ = await loadingFast;
+      // You may have changed your mind while it was loading.
+      if ($('tracking').value === 'fast') fast = made_; else made_.close();
+    } catch (error) {
+      console.error(error);
+      normalTracking('Fast hand tracking did not load.');
+    } finally {
+      loadingFast = null;
+    }
+  }
+  let onFast = null; // what the running camera does with its answers
 
   function stopCamera() {
     cameraWanted = false;
@@ -395,6 +430,32 @@
   function watchCamera(mine) {
     let busy = false;
     let waiting = null;
+    let shown = -Infinity; // the newest picture of which the hands were shown
+    const times = new Map(); // of the pictures that fast tracking has: when they were made
+    const plain = new Map(); // the tracker's own answers, for when fast tracking is unsure
+    function show(hands, seen, when, for_ = extra) {
+      if (seen <= shown) return; // a late correction of a picture already shown counts from the next one
+      shown = seen;
+      followHands(hands, seen, when);
+      if (extra === for_) extra?.track?.(air.hands, seen, when);
+    }
+    onFast = ({ t, hands, answered, ms }) => {
+      if (stream !== mine || !fast) return;
+      if (hands) show(hands, t, times.get(t) ?? t);
+      else if (answered) { const mp = plain.get(t); if (mp) show(mp, t, times.get(t) ?? t); }
+      for (const list of [times, plain]) for (const old of list.keys()) if (old < t - 1000) list.delete(old);
+      if (answered) return;
+      fastMs.push(ms);
+      if (fastMs.length > 90) fastMs.shift();
+      if (fastMs.length === 90 && [...fastMs].sort((a, b) => a - b)[45] > 25) normalTracking('Fast hand tracking is too slow on this device.');
+    };
+    const whenOf = ({ seen, taken }) => (taken > seen - 200 && taken < seen ? taken : seen);
+    async function hurry(at) {
+      const picture = await shrink(AirFast.LONG);
+      if (stream !== mine || !fast) return picture.close();
+      times.set(at.seen, whenOf(at));
+      return fast.picture(picture, at.seen);
+    }
     const tick = video.requestVideoFrameCallback
       ? (f) => video.requestVideoFrameCallback(f)
       : (f) => { let last = video.currentTime; requestAnimationFrame(function wait(now) { if (stream !== mine) return; if (video.currentTime === last) requestAnimationFrame(wait); else f(now, {}); }); };
@@ -403,25 +464,25 @@
       tick(next);
       if (mode !== 'camera' || document.hidden) return;
       waiting = { seen: performance.now(), taken: info.captureTime };
+      if (fast?.free && !extra?.plain) waiting.sent = hurry(waiting).catch((e) => console.error(e));
       if (!busy) follow();
     };
     async function follow() {
       busy = true;
       try {
         while (waiting && stream === mine) {
-          const { seen, taken } = waiting;
+          const { seen, sent } = waiting;
+          const when = whenOf(waiting);
           waiting = null;
           const for_ = extra;
-          const when = taken > seen - 200 && taken < seen ? taken : seen;
           for_?.taken?.(when);
           const picture = await shrink();
           const { hands, person, ms, delegate } = await tracker.detect(picture, Boolean(for_?.person));
           if (stream !== mine) return;
-          followHands(hands, seen, when);
-          if (extra && extra === for_) {
-            extra.track?.(air.hands, seen, when);
-            if (person) extra.person(person);
-          }
+          await sent;
+          if (fast && times.has(seen)) { plain.set(seen, hands); fast.answer(hands, seen); }
+          else show(hands, seen, when, for_);
+          if (person && extra && extra === for_) extra.person(person);
           speed.ms += (ms - speed.ms) * 0.1;
           speed.delegate = delegate;
         }
@@ -438,8 +499,8 @@
   }
 
   // The tracker looks at 224 px around each hand, so 640 px across finds fingertips within 1 px of the full picture.
-  function shrink() {
-    const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+  function shrink(long = 640) {
+    const scale = Math.min(1, long / Math.max(video.videoWidth, video.videoHeight));
     const size = { resizeWidth: Math.round(video.videoWidth * scale), resizeHeight: Math.round(video.videoHeight * scale) };
     return createImageBitmap(video, size).catch(() => createImageBitmap(video));
   }
@@ -455,8 +516,9 @@
     const zoom = extra?.zoom ?? 1;
     if (zoom !== 1) Object.assign(box, { x: width / 2 + (box.x - width / 2) * zoom, y: height / 2 + (box.y - height / 2) * zoom, w: box.w * zoom, h: box.h * zoom });
     checkSight(found, now);
-    air.track(found.map(({ points, world, side }) => ({
-      side, world, points: points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h })),
+    const placed = (points) => points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h }));
+    air.track(found.map(({ points, world, side, shape }) => ({
+      side, world, points: placed(points), shape: shape && { t: shape.t, points: placed(shape.points) },
     })), seen, now - taken);
     const pointing = air.hands.find((h) => !h.pinched);
     if (pointing && now - lastTip > 700) {
@@ -942,6 +1004,7 @@
       `drawing ${Math.round(pace.fps)} fps, ${Math.round(late * 100)}% late, sharpness ${density}`,
       camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate)} fps`,
       camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind`,
+      camera && fast && `fast tracking ${fastMs.length ? Math.round(fastMs.reduce((a, b) => a + b, 0) / fastMs.length * 10) / 10 : '-'} ms`,
     ].filter(Boolean).join('\n');
   }
 
@@ -957,6 +1020,7 @@
   // --- Modes -------------------------------------------------------------------
   // Everything but Strings is in modes/<name>.js and loads when it is first picked. Each file adds a function to
   // AirModes that takes `kit` and returns { start, stop, draw(g, now, dt) } and what it needs of
+  //   plain        it needs the tracker's own answers, also with fast tracking
   //   opaque       it paints the whole picture itself, ownHands: and the hands too
   //   person(mask) where the person is, for every camera picture; taken() runs when that picture is made
   //   track(hands, t, when the picture was made), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
@@ -1205,6 +1269,8 @@
     list.onchange = () => { keep(key, list.value); use(); };
     use();
   }
+  $('tracking').value = kept('tracking') === 'fast' ? 'fast' : 'normal';
+  $('tracking').onchange = () => { keep('tracking', $('tracking').value); useTracking(); };
   $('shortcuts').checked = kept('shortcuts') === 'on';
   $('shortcuts').onchange = () => keep('shortcuts', $('shortcuts').checked ? 'on' : 'off');
   try { air.setFit(JSON.parse(kept('pinch'))); } catch { /* the usual pinch */ }

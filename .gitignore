@@ -3,3 +3,8 @@
 .env
 .env.*
 node_modules
+recordings/private/
+*.mp4
+*.mov
+*.webm
+__pycache__
