@@ -999,10 +999,11 @@
   const meter = new URLSearchParams(location.search).has('fps');
   $('meter').hidden = !meter;
   function showMeter(late) {
+    $('meter').style.top = `${$('tools').getBoundingClientRect().bottom + 8}px`; // under the buttons, which would cover it
     const camera = stream?.getVideoTracks()[0].getSettings();
     $('meter').textContent = [
       `drawing ${Math.round(pace.fps)} fps, ${Math.round(late * 100)}% late, sharpness ${density}`,
-      camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate)} fps`,
+      camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate) || '?'} fps`,
       camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind`,
       camera && fast && `fast tracking ${fastMs.length ? Math.round(fastMs.reduce((a, b) => a + b, 0) / fastMs.length * 10) / 10 : '-'} ms`,
     ].filter(Boolean).join('\n');
