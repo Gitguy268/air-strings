@@ -402,13 +402,14 @@
           const { seen, taken } = waiting;
           waiting = null;
           const for_ = extra;
-          for_?.taken?.(seen);
+          const when = taken > seen - 200 && taken < seen ? taken : seen;
+          for_?.taken?.(when);
           const picture = await shrink();
           const { hands, person, ms, delegate } = await tracker.detect(picture, Boolean(for_?.person));
           if (stream !== mine) return;
-          followHands(hands, seen, taken > seen - 200 && taken < seen ? taken : seen);
+          followHands(hands, seen, when);
           if (extra && extra === for_) {
-            extra.track?.(air.hands, seen);
+            extra.track?.(air.hands, seen, when);
             if (person) extra.person(person);
           }
           speed.ms += (ms - speed.ms) * 0.1;
@@ -820,14 +821,14 @@
   // AirModes that takes `kit` and returns { start, stop, draw(g, now, dt) } and what it needs of
   //   opaque       it paints the whole picture itself, ownHands: and the hands too
   //   person(mask) where the person is, for every camera picture; taken() runs when that picture is made
-  //   track(hands, t), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
+  //   track(hands, t, when the picture was made), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
 
   const GAMES = {
     strings: { files: [] },
     panes: { files: ['gestures.js', 'gl.js', 'modes/panes.js'], camera: true },
     vanish: { files: ['gestures.js', 'gl.js', 'strokes.js', 'modes/vanish.js'], camera: true },
     tree: { files: ['gestures.js', 'modes/tree.js'] },
-    pong: { files: ['pong-physics.js', 'modes/pong.js'] },
+    pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
@@ -849,11 +850,12 @@
     get width() { return width; },
     get height() { return height; },
     get floor() { return height - barHeight(); },
+    get top() { return $('tools').offsetHeight / innerHeight * height; }, // below the mode's own buttons
     get look() { return look; },
     get lookName() { return $('look').value; },
     get scale() { return $('scale').value; },
     get camera() { return mode === 'camera' && video.videoWidth > 0; },
-    get recording() { return Boolean(recorder); },
+    get slow() { return density < pace.full; },
     // Plays a note at a place in the picture. Change `note.freq` of what comes back to bend it while it rings.
     play(note, { x, y }, force = 0.5, delay = 0) {
       const at = { note: { ...note }, a: { x, y }, b: { x, y }, bend: null };
@@ -869,7 +871,8 @@
       const w = Math.min(230, width * 0.26);
       const h = w * video.videoHeight / video.videoWidth;
       const x = width - w - 14;
-      const y = 14;
+      const strip = $('tools').getBoundingClientRect(); // on a phone the picture goes below the buttons
+      const y = strip.right / innerWidth * width > x - 8 ? kit.top + 14 : 14;
       g.save();
       g.translate(x + w, y);
       g.scale(-1, 1);

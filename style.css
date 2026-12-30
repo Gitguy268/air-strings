@@ -154,7 +154,8 @@ body:not([data-game=strings]) #harp, body[data-game=pong] #clear { display: none
   border-end-end-radius: var(--corner);
 }
 #tools:empty, body[data-mode=start] #tools { display: none; }
-#tools label { display: flex; align-items: center; gap: 0.5rem; }
+#tools label { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+#tools button { flex: none; }
 #tools [aria-pressed=true] { background: var(--main); border-color: var(--main); color: var(--main-text); }
 
 #games { border: 0; padding: 0; margin-bottom: 0.7rem; display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; pointer-events: auto; }
@@ -243,6 +244,8 @@ body[data-mode=start] #status { bottom: auto; top: max(1rem, env(safe-area-inset
   #more[aria-expanded=true] + #extra { display: flex; }
 }
 @media (max-width: 560px) {
+  /* One row that you can swipe: more would hide the game. */
+  #tools { flex-wrap: nowrap; overflow-x: auto; max-width: 100vw; scrollbar-width: none; border-radius: 0; }
   #controls { gap: 0.4rem; padding-inline: 0.6rem; }
   #controls > label { font-size: 0; gap: 0; flex: 0 1 9.2rem; min-width: 0; }
   #controls > label select { font-size: 1rem; width: 100%; }
