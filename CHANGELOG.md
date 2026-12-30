@@ -9,6 +9,7 @@
 - If the camera loses your hand, what you hold waits for a second. Closing or opening your fingers no longer shifts it.
 - Tree: bring the parts to their place. Table tennis: an easy racket that swings by itself, and pinch to serve. Panes: a Photo button instead of a pinch in an empty spot.
 - Claps, waves, hearts, circles and pointing are shortcuts now, off until you turn them on.
+- You see yourself as soon as the camera starts, not only after hand tracking has loaded.
 - The page says when it is too dark, or when your hand is too far away or half out of the picture.
 
 ## 3.0.0 (2026-12-30)

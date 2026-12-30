@@ -74,7 +74,7 @@ body[data-look=songbook] { font-size: 1.2rem; font-weight: 400; line-height: 1.4
 
 #video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
 /* Not display: none, which makes some phones pause the camera. */
-body:not([data-mode=camera]) #video { opacity: 0; }
+body:not([data-mode=camera], .seen) #video { opacity: 0; }
 [data-look=songbook] #video { filter: grayscale(1); opacity: 0.38; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; outline: none; }
 #stage:focus-visible { box-shadow: inset 0 0 0 3px var(--focus); }
@@ -87,7 +87,7 @@ body:not([data-mode=camera]) #video { opacity: 0; }
   pointer-events: none;
 }
 #intro button { pointer-events: auto; }
-body:not([data-mode=start]) #intro { display: none; }
+body:not([data-mode=start]) #intro, .seen #intro { display: none; }
 
 h1 {
   font: var(--title);

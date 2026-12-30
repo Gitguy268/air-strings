@@ -330,6 +330,8 @@
     stream.getVideoTracks()[0].onended = () => { stopCamera(); tell('The camera was disconnected.'); };
     video.srcObject = stream;
     await video.play();
+    // You see yourself at once, also while hand tracking is still loading.
+    document.body.classList.add('seen');
     // Nobody touches the screen while playing in the air, so a phone would switch it off.
     awake = await navigator.wakeLock?.request('screen').catch(() => null);
     watchCamera(stream);
@@ -369,6 +371,7 @@
     stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
     stream = null;
     video.srcObject = null;
+    document.body.classList.remove('seen');
     awake?.release().catch(() => {});
     awake = null;
     air.forgetHands(performance.now());
