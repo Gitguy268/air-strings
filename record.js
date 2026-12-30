@@ -23,7 +23,7 @@
     { id: 'aim', say: 'Pinch each dot', more: 'Go to the dot first, then pinch on the high tone', ...beat(8, 700, 1500, { at: spot, to: spot }) },
     { id: 'drag', say: 'Pinch the dot, move it to the ring, open', more: 'High tone: pinch. Low tone: open', ...beat(6, 1900, 1500, { at: spot, to: (i) => spot(i + 1) }) },
     { id: 'rest', say: 'Hold both hands up, relaxed. Do not pinch', ms: 8000 },
-    { id: 'talk', say: 'Tell the camera about your day, using your hands', more: 'No pinching', ms: 14000 },
+    { id: 'talk', say: 'Tell the camera about your day, using your hands', more: 'No pinching. Keep your hands in the picture', ms: 14000 },
     { id: 'wave', say: 'Wave, scratch your head, move your hands in and out of the picture', more: 'No pinching', ms: 10000 },
     { id: 'reach', say: 'Move an open hand to each dot. Do not pinch', ms: 12000, cues: Array.from({ length: 8 }, (_, i) => ({ t: i * 1500, want: 'none', ...spot(i) })) },
     { id: 'flick', say: 'Flick a finger through the line on each tone', ms: 10600, line: true, cues: Array.from({ length: 10 }, (_, i) => ({ t: 600 + i * 1000, want: 'flick' })) },
@@ -100,11 +100,14 @@
 
   async function watch(tracker) {
     let taken = null;
-    video.requestVideoFrameCallback?.(function next(now, info) { taken = info.captureTime ?? null; video.requestVideoFrameCallback(next); });
-    let last = -1;
+    // currentTime runs on between two camera pictures, so counting pictures is the only way to see each one once.
+    let pictures = 0;
+    video.requestVideoFrameCallback?.(function next(now, info) { taken = info.captureTime ?? null; pictures++; video.requestVideoFrameCallback(next); });
+    const newest = () => (video.requestVideoFrameCallback ? pictures : video.currentTime);
+    let last = 0;
     while (stream) {
-      if (video.currentTime === last) { await new Promise((r) => setTimeout(r, 2)); continue; }
-      last = video.currentTime;
+      if (newest() === last) { await new Promise((r) => setTimeout(r, 2)); continue; }
+      last = newest();
       const seen = performance.now();
       const at = taken > seen - 200 && taken < seen ? taken : seen;
       // The size the game gives the tracker, so that the points tremble the same.
