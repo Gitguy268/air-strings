@@ -44,16 +44,19 @@
 
   const lengthFor = (index) => SHORTEST + (NOTES - 1 - index) * PX_PER_NOTE;
 
-  function noteFor(length, scale = 'hirajoshi') {
-    const index = clamp(Math.round(NOTES - 1 - (length - SHORTEST) / PX_PER_NOTE), 0, NOTES - 1);
-    const midi = 36 + 12 * Math.floor(index / 5) + SCALES[scale][index % 5];
-    return {
-      index,
-      midi,
-      name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1),
-      freq: 440 * 2 ** ((midi - 69) / 12),
-    };
+  const noteOf = (midi, index = 0) => ({
+    index,
+    midi,
+    name: NAMES[midi % 12] + (Math.floor(midi / 12) - 1),
+    freq: 440 * 2 ** ((midi - 69) / 12),
+  });
+
+  function noteAt(index, scale = 'hirajoshi') {
+    const i = clamp(index, 0, NOTES - 1);
+    return noteOf(36 + 12 * Math.floor(i / 5) + SCALES[scale][i % 5], i);
   }
+
+  const noteFor = (length, scale) => noteAt(Math.round(NOTES - 1 - (length - SHORTEST) / PX_PER_NOTE), scale);
 
   // Where the path p→q crosses the string a–b: `along` the string and `when` on the path, both 0–1.
   function crossing(p, q, a, b) {
@@ -105,6 +108,7 @@
     let nextId = 1;
     let nextHand = 1;
     let bowed = false;
+    let pulling = true;
 
     const length = (s) => dist(s.a, s.b);
     const tune = (s) => { s.note = noteFor(length(s), scale); };
@@ -219,6 +223,7 @@
     }
 
     function pinch(hand) {
+      if (!pulling) return;
       hand.grip = grab(hand.point);
       if (hand.grip) return;
       const other = hands.find((h) => h !== hand && h.pinched && !h.grip);
@@ -256,14 +261,14 @@
     // `delay` is how many ms ago that was.
     function track(found, t, delay = 0) {
       const match = pair(found, t);
-      found.forEach(({ points, side }, i) => {
+      found.forEach(({ points, side, world }, i) => {
         const palmNow = palmOf(points);
         const gap = dist(points[4], points[8]) / palmNow;
         const bent = TIPS.map((tip) => curled(points, tip));
         let hand = match[i];
         if (!hand) {
           hand = {
-            id: nextHand++, side, seen: t, palm: palmNow, raw: points, points, gap, bent,
+            id: nextHand++, side, world, seen: t, palm: palmNow, raw: points, points, gap, bent,
             steady: points.map((p) => ({ x: p.x, y: p.y, vx: 0, vy: 0 })), marks: TIPS.map(() => new WeakMap()),
             pinched: false, open: 0, quiet: 0, grip: null, point: mid(points[4], points[8]),
           };
@@ -277,7 +282,7 @@
         const before = { raw: hand.raw, gap: hand.gap, bent: hand.bent };
         hand.palm += (palmNow - hand.palm) * 0.3;
         hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
-        Object.assign(hand, { raw: points, seen: t, gap, bent });
+        Object.assign(hand, { raw: points, world, seen: t, gap, bent });
         const wasPinched = hand.pinched;
         grip(hand, t);
         if (hand.pinched || wasPinched || t < hand.quiet || dt > 120) return;
@@ -310,6 +315,7 @@
       } else if (pinched && !hand.pinched) {
         hand.quiet = t + AFTER_PINCH_MS;
         release(hand, t);
+        emit({ type: 'unpinch', hand });
       }
     }
 
@@ -350,6 +356,7 @@
       get hands() { return hands; },
       setScale(name) { scale = name; strings.forEach(tune); },
       setBowed(on) { bowed = on; },
+      setPulling(on) { pulling = on; },
       forgetHands(t) { hands.forEach((h) => release(h, t)); hands = []; },
     };
   }
@@ -386,7 +393,9 @@
     return { samples: out, rate: freq * (lap + 0.5) / sampleRate };
   }
 
-  const api = { LONG_EDGE, REMOVE_BELOW, SCALES, noteFor, lengthFor, crossing, pointAt, bendRatio, createAir, pluck };
+  const api = {
+    LONG_EDGE, NOTES, REMOVE_BELOW, SCALES, noteOf, noteAt, noteFor, lengthFor, crossing, pointAt, bendRatio, palmOf, curled, createAir, pluck,
+  };
   if (typeof module !== 'undefined') module.exports = api;
   else root.AirStrings = api;
 })(globalThis);
