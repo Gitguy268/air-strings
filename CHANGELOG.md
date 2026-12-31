@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The numbers of `?fps` are no longer hidden behind the buttons.
+
 ## 4.0.0 (2026-12-30)
 
 - One pinch does everything, in every mode and with one hand: take, pull, draw, move and press buttons.
