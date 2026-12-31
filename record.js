@@ -123,7 +123,7 @@
 
   // The video goes in a file of its own. `from` is when it began, on the clock of the parts, so that both can be laid side by side.
   function startFilm() {
-    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''; // or what the browser picks itself
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 });
     film = { recorder, from: 0, chunks: [], type };
     recorder.ondataavailable = (e) => film.chunks.push(e.data);
