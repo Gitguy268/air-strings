@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, noteAt, createAir, pluck } = AirStrings;
+  const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, noteAt, noteOf, createAir, pluck } = AirStrings;
   const { reachOf, createFit, createStep } = AirPointer;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
@@ -80,6 +80,9 @@
   let audio = null;
   const voices = new Map(); // string → the note it is sounding
   let recordings = null; // Map of MIDI note → { buffer, from }, or null for the string the page makes itself
+  const instruments = new Map(); // id → its recordings: a layer of a loop keeps its own sound
+  let music = null; // chords, loop and band, once you use them: music.js
+  let midi = null; // what you play also goes to another program: midi.js
 
   function wakeAudio() {
     if (audio) {
@@ -138,7 +141,7 @@
     if (!notes || !audio) return;
     tell(`Loading ${name.toLowerCase()}…`);
     try {
-      const loaded = await Promise.all(notes.map(async (note) => {
+      const loaded = instruments.get(id) ?? new Map(await Promise.all(notes.map(async (note) => {
         const answer = await fetch(`${FILES}sounds/${id}/${note}.m4a`);
         if (!answer.ok) throw new Error(`${answer.status} for ${id} ${note}`);
         const buffer = await audio.ctx.decodeAudioData(await answer.arrayBuffer());
@@ -147,9 +150,10 @@
         const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
         const first = data.findIndex((v) => Math.abs(v) > peak * (bowed ? 0.25 : 0.1));
         return [note, { buffer, from: Math.max(0, first / buffer.sampleRate - 0.003) }];
-      }));
+      })));
+      instruments.set(id, loaded);
       if ($('sound').value !== id) return;
-      recordings = new Map(loaded);
+      recordings = loaded;
       air.setBowed(Boolean(bowed));
       if (bowed) tell('Move a finger slowly through a string and back to bow it.', true);
       else if ($('status').textContent.startsWith('Loading')) tell('');
@@ -184,47 +188,116 @@
     source.connect(tone).connect(gain).connect(pan).connect(input);
     source.start(start, from);
     hush(string, start);
-    const voice = { source, gain, rate, freq: string.note.freq, pitch: bendRatio(string) };
+    const voice = { source, gain, rate, freq: (string.main ?? string).note.freq, pitch: bendRatio(string) };
     voices.set(string, voice);
     source.onended = () => { if (voices.get(string) === voice) voices.delete(string); };
     return voice;
   }
 
-  function recorded(note) {
-    const { note: from, rate } = recordingFor([...recordings.keys()], note.midi);
-    return { ...recordings.get(from), rate };
+  function recorded(note, instrument = recordings) {
+    const { note: from, rate } = recordingFor([...instrument.keys()], note.midi);
+    return { ...instrument.get(from), rate };
   }
 
-  function sound(string, speed, along, delay) {
+  // What sounds when you play a string: itself, or the four notes of its chord. Those bend and slide along with it.
+  function strands(string) {
+    if (!music?.chords || extra) return [string];
+    const { midi: low } = string.note;
+    const scale = $('scale').value;
+    if (string.chord?.root !== low || string.chord.scale !== scale) {
+      (string.chord?.strands ?? []).forEach((s) => hush(s));
+      string.chord = { root: low, scale, strands: AirBand.chordOn(low, scale).map((n) => Object.assign(Object.create(string), { main: string, note: noteOf(n) })) };
+    }
+    return string.chord.strands;
+  }
+
+  // One note. `id` is the sound: the one you chose, or that of a layer of the loop.
+  function ring(string, force, along, delay, id = $('sound').value) {
+    const instrument = instruments.get(id);
+    const what = instrument ? recorded(string.note, instrument) : pluckedBuffer(string.note, force, along);
+    // A soft touch has fewer overtones. The page's own string already has that built in.
+    const cutoff = instrument ? Math.max(string.note.freq * 3, 1000 * 2 ** (force * 5)) : Infinity;
+    // Recordings are fuller than the page's own string, and fifteen at once must not distort.
+    startVoice(string, what, (0.12 + 0.88 * force) * (instrument ? 0.65 : 1), along, audio.ctx.currentTime + delay, cutoff);
+    midi?.on(0, string.note.midi, 0.12 + 0.88 * force, delay);
+  }
+
+  function sound(string, speed, along, delay, way = 1) {
     if (!audio || audio.ctx.state !== 'running') return;
     const force = Math.min(1, Math.max(0, (speed - 200) / 4000)) ** 0.6;
     if (song && $('sound').value === 'song' && air.strings.includes(string)) return sing(string, force, along, delay);
-    const what = recordings ? recorded(string.note) : pluckedBuffer(string.note, force, along);
-    // A soft touch has fewer overtones. The page's own string already has that built in.
-    const cutoff = recordings ? Math.max(string.note.freq * 3, 1000 * 2 ** (force * 5)) : Infinity;
-    // Recordings are fuller than the page's own string, and fifteen at once must not distort.
-    startVoice(string, what, (0.12 + 0.88 * force) * (recordings ? 0.65 : 1), along, audio.ctx.currentTime + delay, cutoff);
+    const all = strands(string);
+    // A chord is strummed the way you go, and faster when you hit it harder.
+    const step = 0.03 - 0.018 * force;
+    const notes = all.map((s, i) => ({ s, late: delay + (way > 0 ? i : all.length - 1 - i) * step, force: force * (all.length > 1 ? 0.75 : 1) }));
+    for (const { s, late, force: f } of notes) ring(s, f, along, late);
+    music?.heard(notes.map(({ s, late, force: f }) => ({ midi: s.note.midi, string: string.note.midi, sound: $('sound').value, x: pointAt(string, along).x, along, force: f, delay: late })), lag());
   }
+
+  // How long ago you did what the page now sees, apart from what is already made up for.
+  const lag = () => (mode === 'camera' ? Math.min(0.15, Math.max(0, speed.delay - 40) / 1000) : 0) + (audio.ctx.outputLatency || 0);
+
+  // The drums of the band, and later those of your own.
+  const drums = {};
+  const loadDrum = (name) => (drums[name] ??= fetch(`${FILES}drums/${name}.m4a`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`drums/${name}: ${r.status}`)))).then((data) => audio.ctx.decodeAudioData(data)).then((buffer) => (drums[name] = buffer)));
+  function drum(name, force, delay = 0) {
+    const buffer = drums[name];
+    if (!(buffer instanceof AudioBuffer)) return;
+    const source = new AudioBufferSourceNode(audio.ctx, { buffer });
+    source.connect(new GainNode(audio.ctx, { gain: force * force * 0.9 })).connect(audio.songs);
+    source.start(audio.ctx.currentTime + delay);
+    midi?.drum(name, force, delay);
+  }
+
+  const bassString = { a: { x: LONG_EDGE / 2, y: 0 }, b: { x: LONG_EDGE / 2, y: 0 }, bend: null };
+  function bass(note, force, delay) {
+    bassString.note = noteOf(note);
+    startVoice(bassString, pluckedBuffer(bassString.note, 0.25, 0.4), force * 0.8, 0.4, audio.ctx.currentTime + delay, 900);
+    midi?.on(1, note, force, delay, 0.5);
+  }
+
+  let openingMusic = null;
+  const openMusic = () => (openingMusic ??= (async () => {
+    wakeAudio();
+    for (const file of ['band.js', 'music.js']) await script(file);
+    await Promise.all([...new Set(Object.values(AirBand.STYLES).flatMap((s) => [...Object.keys(s.drums), ...Object.keys(s.fill), 'crash']))].map(loadDrum));
+    return music = AirMusic.create({
+      $, tell, script, ring, drum, bass, audio: () => audio, scale: () => $('scale').value,
+      light(note, force) {
+        const string = air.strings.find((s) => s.note.midi === note);
+        if (string) string.hit = { t: performance.now(), speed: 200 + 3000 * force, along: 0.4 };
+      },
+      onLayer(takeOff) { past.push(takeOff); },
+      midiTo(next) { midi?.quiet(); midi = next; },
+    });
+  })().catch((error) => { openingMusic = null; console.error(error); tell('The band did not load. Check your connection and try again.'); }));
 
   function bow(string, speed, along) {
     if (!audio || audio.ctx.state !== 'running' || !recordings) return;
     const now = audio.ctx.currentTime;
     const force = Math.min(1, speed / 1800) ** 0.5;
-    let voice = voices.get(string);
-    if (!voice) voice = startVoice(string, recorded(string.note), 0, along, now, 12000);
-    voice.gain.gain.cancelScheduledValues(now);
-    voice.gain.gain.setTargetAtTime(0.15 + 0.75 * force, now, 0.07);
+    const all = strands(string);
+    for (const s of all) {
+      let voice = voices.get(s);
+      if (!voice) { voice = startVoice(s, recorded(s.note), 0, along, now, 12000); midi?.on(0, s.note.midi, 0.15 + 0.75 * force, 0, Infinity); }
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime((0.15 + 0.75 * force) / Math.sqrt(all.length), now, 0.07);
+    }
   }
 
   function endBow(string) {
+    for (const s of string.chord?.strands ?? []) endBow(s);
     const voice = voices.get(string);
     if (!voice) return;
     voices.delete(string);
     voice.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.22);
     voice.source.stop(audio.ctx.currentTime + 1.4);
+    midi?.off(0, string.note.midi);
   }
 
   function hush(string, at = audio?.ctx.currentTime) {
+    // The strands of a chord have a `main`, and would find themselves again through it.
+    if (!string.main) for (const s of string.chord?.strands ?? []) hush(s, at);
     const voice = voices.get(string);
     if (!voice) return;
     voice.gain.gain.setTargetAtTime(0, at, 0.008);
@@ -246,6 +319,11 @@
     $('way').hidden = !on || !song;
     $('song-again').hidden = !on || !song || own;
     $('song-part').hidden = !on || !song || !own;
+    // A song has its own beat, chords and band.
+    if (on) music?.stop();
+    $('loop').hidden = $('music').hidden = on;
+    $('band').hidden = on || $('music').ariaExpanded !== 'true';
+    if (on) $('loop-stop').hidden = true;
     buttonsAt = -Infinity;
   }
 
@@ -340,8 +418,9 @@
       song.plan.lose();
     }
     for (const [string, v] of voices) {
-      const pitch = string.note.freq / v.freq * bendRatio(string);
+      const pitch = (string.main ?? string).note.freq / v.freq * bendRatio(string);
       if (pitch === v.pitch) continue;
+      midi?.bend(0, pitch);
       v.pitch = pitch;
       v.source.playbackRate.setTargetAtTime(v.rate * pitch, audio.ctx.currentTime, 0.015);
     }
@@ -361,7 +440,7 @@
       case 'play':
         understood();
         practice.on('play');
-        sound(e.string, e.speed, e.along, e.delay);
+        sound(e.string, e.speed, e.along, e.delay, e.way);
         spark(e.string, e.speed, e.along);
         say(`flick ${Math.round(e.speed)} px/s`, `play ${flat(e.string.note.name)}`, colourOf(e.string));
         break;
@@ -708,6 +787,7 @@
     const stage_ = extra ?? air;
     while (past.length) {
       const before = past.pop();
+      if (typeof before === 'function') { if (before()) return tell('The last layer of the loop is gone.', true); continue; }
       if (same(before, stage_.save())) continue;
       silence();
       stage_.load(before);
@@ -1333,6 +1413,7 @@
     describe();
     if (mode === 'start') return;
     silence();
+    music?.stop();
     air.clear();
     tell('');
     if (name !== 'strings') return enter();
@@ -1400,6 +1481,16 @@
   $('harp').onclick = () => { remember(); silence(); understood(); fillHarp(); };
   $('clear').onclick = () => { remember(); silence(); if (extra) extra.clear?.(); else air.clear(); };
   $('undo').onclick = undo;
+  $('music').onclick = async () => {
+    const open = $('music').ariaExpanded !== 'true';
+    $('music').ariaExpanded = String(open);
+    $('band').hidden = !open;
+    if (open) $('music').scrollIntoView({ inline: 'start', block: 'nearest' }); // on a phone the panel is past the edge
+    buttonsAt = -Infinity;
+    await openMusic();
+  };
+  // music.js takes this button over once it is there.
+  $('loop').onclick = async () => { if (await openMusic()) $('loop').click(); };
   $('practise').onclick = () => { if (mode === 'camera') practice.begin(game, true); else tell('Practising needs the camera.', true); };
   $('skip').onclick = () => practice.end();
   $('record').onclick = record;

@@ -60,6 +60,29 @@
   </select>
   <button id="song-again" hidden>Start again</button>
   <button id="song-part" hidden>Next part</button>
+  <button id="loop" aria-pressed="false">Loop</button>
+  <button id="loop-stop" hidden>Stop loop</button>
+  <button id="music" aria-expanded="false" aria-controls="band">Music</button>
+  <div id="band" hidden>
+    <label>Play
+      <select id="chords">
+        <option value="notes">Notes</option>
+        <option value="chords">Chords</option>
+      </select>
+    </label>
+    <label>Band
+      <select id="style"><option value="off">Off</option></select>
+    </label>
+    <label>Tempo
+      <select id="tempo"><option value="mine">Yours</option></select>
+    </label>
+    <label>MIDI to
+      <select id="midi">
+        <option value="off">Off</option>
+        <option value="find">Another program…</option>
+      </select>
+    </label>
+  </div>
   <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden>
   <div id="own"></div>
 </div>

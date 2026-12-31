@@ -102,10 +102,11 @@
       emit({ type: 'remove', string: s });
     }
 
-    function play(s, speed, along, t, delay = 0) {
+    // `way` is the side it was crossed from, 1 or -1.
+    function play(s, speed, along, t, delay = 0, way = 1) {
       s.hitAt = t;
       s.hit = { t, speed, along };
-      emit({ type: 'play', string: s, speed, along, delay });
+      emit({ type: 'play', string: s, speed, along, delay, way });
     }
 
     // One fingertip or pointer moved from p to q in dt milliseconds, `delay` ms ago.
@@ -146,7 +147,7 @@
       }
       hits.sort((x, y) => x.when - y.when);
       // Strings crossed within one camera frame sound one after another, as a strum does.
-      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt * reach / 1000);
+      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt * reach / 1000, h.way);
     }
 
     function bow(p, q, speed, palm, t) {
