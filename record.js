@@ -36,6 +36,7 @@
 
   const $ = (id) => document.getElementById(id);
   const [video, stage] = [$('video'), $('stage')];
+  const onPhone = () => matchMedia('(pointer: coarse)').matches;
   const g = stage.getContext('2d');
   const TAU = Math.PI * 2;
   let [width, height, ratio] = [1280, 720, 1];
@@ -124,7 +125,8 @@
   // The video goes in a file of its own. `from` is when it began, on the clock of the parts, so that both can be laid side by side.
   function startFilm() {
     const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''; // or what the browser picks itself
-    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 });
+    // On a phone about 60 MB: to save a file, the browser there first puts all of it in memory.
+    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: onPhone() ? 2e6 : 5e6 });
     film = { recorder, from: 0, chunks: [], type };
     recorder.ondataavailable = (e) => film.chunks.push(e.data);
     recorder.onstart = () => { film.from = performance.now(); };
@@ -174,8 +176,33 @@
     done();
   }
 
+  // One file per tap, because a phone can run out of memory with both at once.
+  function saveButton(made) {
+    const button = Object.assign(document.createElement('button'), { className: 'primary', textContent: made.name.endsWith('.json') ? 'Save the hand points' : 'Save the video' });
+    let share = onPhone() && navigator.canShare?.({ files: [made] });
+    button.onclick = async () => {
+      if (share) {
+        say('One moment…');
+        try {
+          await navigator.share({ files: [made] });
+          return say('Done');
+        } catch (e) {
+          console.error(e);
+          share = false; // Cancel and a file it could not read give the same error, so the next tap takes the other way
+          return say('Not saved yet', 'Tap the button again to put the file in the downloads of your browser');
+        }
+      }
+      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(made), download: made.name, hidden: true });
+      document.body.append(link); // Firefox on iOS only sees a click on a link that is in the page
+      link.click();
+      link.remove();
+      return say('Look in the downloads of your browser', 'Keep this page open until the file is there');
+    };
+    return button;
+  }
+
   const file = () => new File(
-    [JSON.stringify({ version: 1, kind: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer', camera, film: film ? Math.round(film.from) : undefined, parts })],
+    [JSON.stringify({ version: 1, kind: onPhone() ? 'phone' : 'computer', camera, film: film ? Math.round(film.from) : undefined, parts })],
     'air-strings-hands.json', { type: 'application/json' });
 
   async function done() {
@@ -187,22 +214,12 @@
     $('again').hidden = true;
     say('');
     document.querySelector('main').hidden = false;
-    $('about').textContent = `Done, thank you. Save the ${film ? 'two files' : 'file'}. On a phone you can send ${film ? 'them' : 'it'} to your computer from the share menu.`;
+    $('about').textContent = `Done, thank you. Save the ${film ? 'two files, one by one' : 'file'}. On a phone you can send ${film ? 'them' : 'it'} to your computer from the share menu.`;
     $('how').hidden = true;
     $('film').hidden = true;
-    $('go').textContent = film ? 'Save the files' : 'Save the file';
-    $('go').disabled = false;
-    $('go').onclick = async () => {
-      const files = [file()];
-      if (film) files.push(new File(film.chunks, `air-strings-video.${film.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: film.type.split(';')[0] }));
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
-        try { return await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; }
-      }
-      for (const made of files) {
-        Object.assign(document.createElement('a'), { href: URL.createObjectURL(made), download: made.name }).click();
-        await new Promise((r) => setTimeout(r, 500)); // two at once and some browsers drop the second
-      }
-    };
+    const files = [file()];
+    if (film) files.push(new File(film.chunks, `air-strings-video.${film.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: film.type.split(';')[0] }));
+    $('go').replaceWith(...files.map(saveButton));
   }
 
   $('again').onclick = () => part && begin(part.index);
