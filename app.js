@@ -1194,17 +1194,17 @@
 
   let recorder = null;
   let drawnAt = performance.now();
-  function draw(now, picture) {
+  function draw(now, picture, dt) {
     g.setTransform(density * ratio, 0, 0, density * ratio, 0, 0);
     if (picture || (recorder && !extra?.opaque)) drawBackground(picture?.canvas);
     else g.clearRect(0, 0, width, height);
-    extra?.draw(g, now, Math.min(50, now - drawnAt));
+    extra?.draw(g, now, dt);
     for (const string of air.strings) drawString(string, now);
     practice.draw(g);
     for (const hand of air.hands) drawHand(hand, now);
     if (song && $('sound').value === 'song' && !extra) drawSong();
     markButtons();
-    if (sparks.length) drawSparks(Math.min(50, now - drawnAt));
+    if (sparks.length) drawSparks(dt);
     if (mode === 'camera' && look.log && !extra) drawPanel();
   }
 
@@ -1256,8 +1256,9 @@
     const picture = pictureFor(now);
     air.glide(now, picture?.t);
     if (audio) slide();
+    const dt = Math.min(50, now - drawnAt); // keepPace() starts counting again
     keepPace(now); // before drawing: a change of sharpness empties the canvas
-    draw(now, picture);
+    draw(now, picture, dt);
     requestAnimationFrame(frame);
   }
 
