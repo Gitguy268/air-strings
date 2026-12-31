@@ -70,7 +70,7 @@
       const hand = [...hands()].sort((a, b) => b.palm - a.palm)[0];
       if (!hand || hand.seen === seenAt) return;
       seenAt = hand.seen;
-      const { done, fit } = learn(hand.gap);
+      const { done, fit } = learn(hand.past.at(-1).gap);
       learned = done;
       if (!fit) return;
       setFit(fit);
