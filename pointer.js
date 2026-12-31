@@ -20,6 +20,7 @@
   const SURE_MS = 150; // a hand must be in view this long before it can press
   const AFTER_PINCH_MS = 250;
   const MAX_DELAY_MS = 40;
+  const AHEAD_MS = 60; // how far the hands are drawn ahead of the last answer, at most
   const TIPS = [4, 8, 12, 16, 20];
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -59,6 +60,8 @@
         const wrist = hand.steady[0];
         const d = Math.hypot(points[0].x - wrist.x - wrist.vx * ahead, points[0].y - wrist.y - wrist.vy * ahead);
         const jump = Math.max(HAND_JUMP, 2.5 * hand.palm) * (1 + Math.max(0, away - LOST_MS) / 400);
+        // With one hand in play it is that hand: close to a camera, MediaPipe takes the back of a left hand for a right one all the time.
+        if (found.length === 1 && hands.length === 1) return Math.min(1, d / jump / 1.5);
         return Math.min(1, d / jump + (side && hand.side && side !== hand.side ? 0.4 : 0));
       };
       let best = { sum: Infinity, match: [] };
@@ -88,8 +91,8 @@
         let hand = match[i];
         if (!hand) {
           hand = {
-            id: nextId++, side, world, seen: t, late: delay, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
-            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
+            id: nextId++, side, world, seen: t, late: delay, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()), strokes: new WeakMap(),
+            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], trail: [{ t, points }], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
           };
           hands.push(hand);
           emit({ type: 'new-hand', hand });
@@ -99,6 +102,8 @@
         if (dt <= 0) return;
         let before = { raw: hand.raw, gap: hand.gap, bent: hand.bent, t: hand.seen };
         hand.palm += (palmNow - hand.palm) * 0.3;
+        // How the whole hand moved since the last picture. One finger's own speed trembles too much to guess ahead with.
+        hand.drift = dt > GAP_MS ? null : ['x', 'y'].map((k) => points.reduce((sum, p, n) => sum + p[k] - hand.raw[n][k], 0) / points.length / dt);
         if (dt > GAP_MS) {
           // Back in sight. What it held stays there until it is clear that the fingers are still closed.
           if (hand.held) hand.frozen ??= hand.point;
@@ -116,6 +121,8 @@
           hand.past.push({ t: now.t, points: now.points, palm: palmOf(now.points), gap: exact.gap });
         }
         while (hand.past.at(-1).t - hand.past[0].t > PAST_MS) hand.past.shift();
+        hand.trail.push({ t, points });
+        while (t - hand.trail[0].t > 500) hand.trail.shift();
         const wasPinched = hand.pinched;
         grip(hand, t);
         if (hand.pinched && hand.open === null) hand.shut = exact;
@@ -127,7 +134,7 @@
         const closing = after.gap < 0.65 && after.gap < before.gap - 0.05;
         TIPS.forEach((tip, k) => {
           if ((k < 2 && closing) || (after.bent[k] && before.bent[k])) return;
-          flick(before.raw[tip], after.raw[tip], t - before.t, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
+          flick(before.raw[tip], after.raw[tip], t - before.t, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k], strokes: hand.strokes });
         });
       });
 
@@ -188,16 +195,32 @@
       return took !== false;
     }
 
+    // Where the hand was in a picture of a moment ago: between the answers before and after it, so nothing is guessed.
+    function pointsAt({ trail, palm }, t) {
+      const i = trail.findLastIndex((p) => p.t <= t);
+      const [a, b] = [trail[Math.max(i, 0)], trail[Math.min(i + 1, trail.length - 1)]];
+      const k = b.t > a.t ? clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
+      // MediaPipe trembles. A point that is almost halfway between its neighbours was probably there.
+      const calm = (j) => (!trail[j - 1] || !trail[j + 1] ? trail[j].points : trail[j].points.map((p, n) => {
+        const m = mid(trail[j - 1].points[n], trail[j + 1].points[n]);
+        return dist(m, p) < 0.06 * palm ? { x: (p.x + 2 * m.x) / 3, y: (p.y + 2 * m.y) / 3 } : p;
+      }));
+      const [from, to] = [calm(trail.indexOf(a)), calm(trail.indexOf(b))];
+      return from.map((p, n) => ({ x: p.x + (to[n].x - p.x) * k, y: p.y + (to[n].y - p.y) * k }));
+    }
+
     // Between two camera pictures hands and what they hold keep moving, so 30 camera pictures look like 60.
-    function glide(t) {
+    // With `at` they are drawn where they were at that time, for a picture that is shown a little later.
+    function glide(t, at = null) {
       for (const hand of hands) {
         // From when the last answer came: on a phone every answer is about a picture that is this old already.
         hand.lost = t - hand.seen - hand.late > GAP_MS;
         if (hand.lost) continue;
-        // Without a new picture the guess goes back to where the hand was last seen.
-        const away = t - hand.seen;
-        const ahead = clamp(Math.min(away, 100 - away), 0, 50) / 1000;
-        hand.points = hand.steady.map((p) => ({ x: p.x + p.vx * ahead, y: p.y + p.vy * ahead }));
+        // The longer ago the last picture, the less its speed says. A hand that goes out of sight ends up where it was last seen.
+        const away = Math.max(0, t - hand.seen);
+        const ahead = AHEAD_MS * (1 - Math.exp(-away / AHEAD_MS)) * clamp((GAP_MS - 20 + hand.late - away) / 60, 0, 1);
+        const [dx, dy] = (hand.drift ?? [0, 0]).map((v) => v * ahead);
+        hand.points = at === null ? hand.steady.map((p) => ({ x: p.x + dx, y: p.y + dy })) : pointsAt(hand, at);
         hand.point = mid(hand.points[4], hand.points[8]);
         if (hand.held && !hand.frozen) to.move(hand.id, hand.point, { hand, t });
       }
@@ -210,6 +233,26 @@
       closed: (hand) => (hand.pinched ? 1 : clamp(1 - (hand.gap - fit.on) / 0.8, 0, 0.98)),
       setFit(next) { fit = next ?? FIT; },
       forget(t) { hands.forEach((h) => release(h, t, h.point)); hands = []; },
+    };
+  }
+
+  // Which moment to show, so that there is an answer about it and mostly one after it too. Never newer than the last answer,
+  // so the picture and the hands cannot part.
+  function createStep() {
+    const ages = []; // how old the last answer had become when a new one came
+    let newest = null;
+    let delay = 100;
+    let shown = -Infinity;
+    return {
+      answer(now, seen) {
+        if (newest !== null && now - newest < 500) ages.push(now - newest);
+        if (ages.length > 20) ages.shift();
+        newest = seen;
+        if (ages.length < 5) return;
+        const want = clamp([...ages].sort((a, b) => a - b)[Math.floor(ages.length * 0.85)], 40, 180);
+        delay += clamp(want - delay, -3, 3); // slowly, or you see the picture stutter
+      },
+      at(now) { return newest === null ? null : (shown = Math.max(shown, Math.min(newest, now - delay))); },
     };
   }
 
@@ -229,7 +272,7 @@
     };
   }
 
-  const api = { PALM, FIT, palmOf, curled, reachOf, createHands, createFit };
+  const api = { PALM, FIT, palmOf, curled, reachOf, createHands, createStep, createFit };
   if (typeof module !== 'undefined') module.exports = api;
   else root.AirPointer = api;
 })(globalThis);

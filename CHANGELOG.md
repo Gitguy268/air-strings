@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Your own song: choose a file, and every flick plays its next beat, or every string its own beat. The song stays on your device.
+- Picture in step with your hands, an option under More: the camera picture waits for hand tracking, so the dots sit on your fingers.
+- Hand tracking takes less than half the time while one hand is in view, in Normal and in Fast.
+- One hand is no longer seen as two, and the dots follow a swinging hand more closely.
+- Fingers of one hand that follow each other through a string play it once. Strumming back still sounds.
+- A string you pull by accident no longer stays behind as a tiny one.
+- Things no longer light up while your hand flies past.
+- The page says so when a phone draws at half speed to save power, and `?fps` also shows how old the tracker's own answers are.
 - Hand tracking: Fast, an option under More. A small network follows your hands between the answers of MediaPipe, which come late on a phone. Normal stays the default and works as before.
 - Fast plays the strings that you pull and let go, and a practice round with Fast on learns your pinch as exactly as with Normal.
 - No more message about too little light on phones where hand tracking is slow. The page only says so when the picture is really dark.

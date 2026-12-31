@@ -189,3 +189,27 @@ test('on a slow phone a hand is not lost between two answers, only when they sto
   hands.glide(19 * 84 + 156 + 200);
   assert.equal(hands.list[0].lost, true);
 });
+
+test('in step: a hand is drawn where it was in the picture that is shown, and the picture never runs ahead of the answers', () => {
+  const { createStep, createHands } = require('../pointer.js');
+  const random = seeded(9);
+  const hands = createHands({ to: { down() {}, move() {}, up() {} } });
+  const step = createStep();
+  const place = (t) => 300 + 250 * Math.sin(t / 90);
+  let [seen, shown, worst] = [0, 0, 0];
+  for (let now = 100; now < 4000; now += 16) {
+    if (now - seen > 90) { // an answer every 50 ms, about a picture of 45 ms ago
+      seen = now - 45;
+      step.answer(now, seen);
+      hands.track([hand(random, { x: place(seen), y: 300, noise: 0 })], seen, 45);
+    }
+    const at = step.at(now);
+    if (at === null || now < 1000) continue;
+    assert.ok(at <= seen && at >= shown);
+    shown = at;
+    hands.glide(now, at);
+    worst = Math.max(worst, Math.abs(hands.list[0].points[8].x - place(at)));
+  }
+  assert.ok(worst < 40, `off by ${worst}`);
+  assert.ok(4000 - shown < 200, `${4000 - shown} ms old`);
+});

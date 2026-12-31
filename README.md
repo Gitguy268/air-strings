@@ -4,7 +4,7 @@
 
 Pull strings out of the air with your hands and play them in front of your webcam. Or draw a window that makes you vanish, build a tree out of letters, or play table tennis.
 
-[Play](https://gitguy268.github.io/air-strings/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
+[Play](https://gitguy268.github.io/air-strings/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
 [![Test](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -101,6 +101,23 @@ There are four looks: real strings, a printed songbook, old hi-fi hardware, and 
 
 ![The four looks](docs/looks.png)
 
+## Your own song
+
+Pick "Your song…" at the end of the Sound list and choose a file, or drop one on the page. It takes what your browser can play, such as mp3, m4a and wav, up to 20 minutes. Protected files from Apple Music do not work. The song stays on your device and is gone when you close the page.
+
+| The switch says | What a flick does |
+| --- | --- |
+| Next beat | Plays the next beat of the song. Keep the rhythm and the song runs on without gaps, stop and it stops. A strum over several strings is one beat |
+| Own beats | Every string has its own beat. "Next part" gives the strings beats from further on in the song |
+
+A harder flick is louder, and pulling a string bends the pitch. The line above the bar shows how far you are. This is for Strings; the other modes play the air string instead.
+
+You can play after a second or two. Meanwhile the page downloads a network of 9 MB, once per visit, and finds the beats more exactly: 17 seconds for a song of four minutes on a MacBook Air M4, longer on a phone.
+
+## Picture in step with your hands
+
+The camera picture is newer than what the page knows about your hands, so in a quick swing the dots trail behind your fingers. Set Picture under More to "In step with your hands" and the page shows the picture that belongs to the hands. The dots then sit on your fingers, and you see yourself about 0.1 second late. Notes do not come later. It works in Strings, and Fast hand tracking pauses meanwhile.
+
 ## Fast hand tracking
 
 Hand tracking under More is set to Normal. Pick Fast when your hands move faster than the page can follow, above all on a phone. Between two answers of MediaPipe a second, small network then follows your hands to the newest camera picture. It also holds on to a hand for a moment when a swing smears it.
@@ -133,6 +150,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
 | `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads when you pick it |
+| `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
@@ -144,9 +162,12 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `speed.html` | Shows in half a minute what hand tracking costs on your device |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
+| `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
+
+Looking for a second hand takes longer than following one. While one hand is in view a tracker for one hand follows it, and three times per second the tracker for two hands looks whether there is another. A hand that is found twice counts once, and fingers of one hand that follow each other through a string play it once.
 
 The camera is always a little late. When a finger is moving fast, the path is extended by the measured delay, up to 40 ms, so the note comes closer to the moment you touch the string. Points are steadied with the [One Euro filter](https://gery.casiez.net/1euro/). Folded fingers, resting fingers and slow drifting do not play.
 
@@ -157,6 +178,8 @@ With Fast hand tracking, a network of 226,365 numbers gets two small grey pictur
 The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
+
+The beats of a song are found in two steps: a simple method in the style of [Ellis (2007)](https://www.ee.columbia.edu/~dpwe/pubs/Ellis07-beattrack.pdf) that is ready at once, and then the small network of [Beat This!](https://github.com/CPJKU/beat_this).
 
 Every pluck of the air string is made on the spot with the [Karplus-Strong algorithm](https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis) from 1983: a burst of noise runs around a delay line and is averaged on each lap. Where you hit the string changes the overtones. The room echo is generated too. The other instruments are recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL), tuned and shortened.
 
@@ -232,6 +255,29 @@ Normal against Fast on two recordings with video of one person, made on 2026-12-
 | Flicks that sound | 5 of 10 | 5 of 10 | 10 of 10 | 8 of 10 |
 | Hand positions per second | 30 | 31 | 12 | 59 |
 
+After 4.0 one of these four recordings has one flick more that sounds. The other numbers are the same.
+
+How far the dots are from the fingertips, in widths of a palm, in a screen recording of 38 seconds of one person playing on an iPhone. It was played back on a Mac with the delay of the phone. The time for one hand on the phone is an estimate from the Mac, not a measurement, and the video is not published. "Quick" is faster than four palms per second:
+
+| Median | Before | Now | In step |
+| --- | --- | --- | --- |
+| Normal, all | 0.72 | 0.38 | 0.06 |
+| Normal, quick | 0.83 | 0.45 | 0.08 |
+| Fast, all | 0.47 | 0.34 | |
+| Fast, quick | 0.54 | 0.39 | |
+| A second ring on the same hand, Normal | 4.6% of the time | 0% | 0% |
+
+Finding one hand in a picture took 8.9 ms instead of 21.7 ms on the graphics chip of the Mac.
+
+Beats of 40 free pop and rock songs, compared with those of the large network of Beat This! and not with beats marked by people. 1 is perfect, and a beat counts within 70 ms:
+
+| | Mean | Median |
+| --- | --- | --- |
+| The first guess | 0.73 | 0.79 |
+| The small network | 0.89 | 0.95 |
+
+In 13 of the 40 songs the small network stays under 0.9.
+
 In most of the flicks that stayed silent on the Mac the fingertip stopped just before the line.
 
 With scripted hands that tremble like real tracking (`tests/hands.test.js`):
@@ -246,7 +292,10 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking works in desktop browsers and on recordings, but in a first try on that iPhone it did not keep up. MediaPipe did not run in the background in that browser and held up the rest. That is solved, but not yet tried on the phone again. The scores for the iPhone above come from its recording, followed on a Mac.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. The quicker tracker for one hand has not been tried on a phone yet. The scores for the iPhone above come from its recordings, followed on a Mac.
+- In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
+- A second hand can take a third of a second to be noticed.
+- Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
