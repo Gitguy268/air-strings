@@ -1,5 +1,6 @@
 // Records the points of your hands while you follow prompts, so the hand logic can be tested on real movements.
-// Only points, sides, times and prompts are kept: no pictures, names, dates or device details.
+// Only points, sides, times and prompts are kept: no pictures, names, dates or device details. The video is kept only if you
+// tick the box, in a file of its own that stays on your device.
 (function (root) {
   'use strict';
 
@@ -44,6 +45,7 @@
   let audio = null;
   let stream = null;
   let camera = null; // the size of its picture
+  let film = null; // the video, if you asked for it: { recorder, from, chunks, done }
 
   function resize() {
     ratio = Math.max(innerWidth, innerHeight) / 1280;
@@ -79,7 +81,7 @@
     const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]));
     part = {
       index, from: performance.now() + READ_MS, heard: 0,
-      out: { id, ms: PARTS[index].ms, view: round({ width, height }), box: round(box), cues: cues.map((c) => (c.x === undefined ? c : { ...c, x: Math.round(c.x * width), y: Math.round(c.y * height) })), frames: [] },
+      out: { id, began: Math.round(performance.now() + READ_MS), ms: PARTS[index].ms, view: round({ width, height }), box: round(box), cues: cues.map((c) => (c.x === undefined ? c : { ...c, x: Math.round(c.x * width), y: Math.round(c.y * height) })), frames: [] },
     };
     say(PARTS[index].say, PARTS[index].more);
     $('again').hidden = false;
@@ -117,6 +119,17 @@
       hands = found;
       keep(found, seen, performance.now() - at);
     }
+  }
+
+  // The video goes in a file of its own. `from` is when it began, on the clock of the parts, so that both can be laid side by side.
+  function startFilm() {
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t)) ?? ''; // or what the browser picks itself
+    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5e6 });
+    film = { recorder, from: 0, chunks: [], type };
+    recorder.ondataavailable = (e) => film.chunks.push(e.data);
+    recorder.onstart = () => { film.from = performance.now(); };
+    film.done = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.start(1000);
   }
 
   function dot(p, r, colour, share = 1, filled = true) {
@@ -162,28 +175,33 @@
   }
 
   const file = () => new File(
-    [JSON.stringify({ version: 1, kind: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer', camera, parts })],
+    [JSON.stringify({ version: 1, kind: matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer', camera, film: film ? Math.round(film.from) : undefined, parts })],
     'air-strings-hands.json', { type: 'application/json' });
 
-  function done() {
+  async function done() {
     part = null;
+    if (film) { film.recorder.stop(); await film.done; }
     stream.getTracks().forEach((t) => t.stop());
     stream = null;
     document.body.dataset.mode = 'start';
     $('again').hidden = true;
     say('');
     document.querySelector('main').hidden = false;
-    $('about').textContent = 'Done, thank you. Save the file. On a phone you can send it to your computer from the share menu.';
+    $('about').textContent = `Done, thank you. Save the ${film ? 'two files' : 'file'}. On a phone you can send ${film ? 'them' : 'it'} to your computer from the share menu.`;
     $('how').hidden = true;
-    $('go').textContent = 'Save the file';
+    $('film').hidden = true;
+    $('go').textContent = film ? 'Save the files' : 'Save the file';
     $('go').disabled = false;
     $('go').onclick = async () => {
-      const made = file();
-      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [made] })) {
-        try { return await navigator.share({ files: [made] }); } catch (e) { if (e.name === 'AbortError') return; }
+      const files = [file()];
+      if (film) files.push(new File(film.chunks, `air-strings-video.${film.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: film.type.split(';')[0] }));
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
+        try { return await navigator.share({ files }); } catch (e) { if (e.name === 'AbortError') return; }
       }
-      const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(made), download: made.name });
-      link.click();
+      for (const made of files) {
+        Object.assign(document.createElement('a'), { href: URL.createObjectURL(made), download: made.name }).click();
+        await new Promise((r) => setTimeout(r, 500)); // two at once and some browsers drop the second
+      }
     };
   }
 
@@ -201,6 +219,7 @@
       const tracker = await root.AirTracker.createTracker();
       navigator.wakeLock?.request('screen').catch(() => {});
       camera = { width: video.videoWidth, height: video.videoHeight };
+      if ($('video-too').checked) startFilm();
       watch(tracker).catch((e) => { console.error(e); part = null; say('Hand tracking stopped. Reload the page to try again.'); });
       begin(0);
     } catch (error) {

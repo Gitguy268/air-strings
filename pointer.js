@@ -75,10 +75,11 @@
     }
 
     // One camera picture: up to two hands, each { points: 21 in MediaPipe order, side }, seen at time t.
-    // `delay` is how many ms ago that was.
+    // `delay` is how many ms ago that was. With fast tracking a hand also has `shape`: { t, points }, the tracker's own last
+    // answer. Where the hand is comes from the points, and whether it pinches from the shape, which has the fingers more exact.
     function track(found, t, delay = 0) {
       const match = pair(found, t);
-      found.forEach(({ points, side, world }, i) => {
+      found.forEach(({ points, side, world, shape }, i) => {
         const palmNow = palmOf(points);
         const gap = dist(points[4], points[8]) / palmNow;
         const bent = TIPS.map((tip) => curled(points, tip));
@@ -107,8 +108,12 @@
           hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
         }
         Object.assign(hand, { raw: points, world, seen: t, gap, bent });
-        hand.past.push({ t, points, palm: palmNow, gap });
-        while (t - hand.past[0].t > PAST_MS) hand.past.shift();
+        const now = shape ?? { t, points };
+        if (!hand.past.length || now.t > hand.past.at(-1).t) {
+          const palm = palmOf(now.points);
+          hand.past.push({ t: now.t, points: now.points, palm, gap: dist(now.points[4], now.points[8]) / palm });
+        }
+        while (hand.past.at(-1).t - hand.past[0].t > PAST_MS) hand.past.shift();
         const wasPinched = hand.pinched;
         grip(hand, t);
         if (hand.pinched && hand.open === null) hand.shut = { raw: points, gap, bent, t };

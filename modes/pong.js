@@ -721,6 +721,8 @@ AirModes.pong = async (kit) => {
       reader = null;
       reading = false;
     },
+    // The printed racket is read from the same pictures as the tracker's answers, and they have to stay together.
+    get plain() { return racket === 'marker'; },
     hint, restyle, track, taken, draw,
     pointer(type, p, e) {
       if (type === 'down' && replay) replay = null;

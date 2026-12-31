@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Hand tracking: Fast, an option under More. A small network follows your hands between the answers of MediaPipe, which come late on a phone. Normal stays the default and works as before.
+- `record.html` can also save the video, in a file of its own that stays on your device.
 - The numbers of `?fps` are no longer hidden behind the buttons.
 
 ## 4.0.0 (2026-12-30)
