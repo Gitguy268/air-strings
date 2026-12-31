@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Midair: play with your hands in the air</title>
-<meta name="description" content="Pull strings out of the air and play them, cut through real MRI scans with your hand, let it rain in your room, vanish, or play table tennis. Runs in the browser with your webcam, nothing is uploaded.">
+<meta name="description" content="Pull strings out of the air and play them, drum, shape clay, cut through real MRI scans with your hand, let it rain in your room, vanish, or play table tennis. Runs in the browser with your webcam, nothing is uploaded.">
 <meta name="theme-color" content="#1c4642">
 <meta property="og:title" content="Midair">
 <meta property="og:description" content="Strings, MRI scans, rain and games that you control with your hands in front of a webcam.">
@@ -22,6 +22,8 @@
   <fieldset id="games">
     <legend>What to play</legend>
     <label><input type="radio" name="game" value="strings" checked><span>Strings</span></label>
+    <label><input type="radio" name="game" value="drums"><span>Drums</span></label>
+    <label><input type="radio" name="game" value="pottery"><span>Pottery</span></label>
     <label><input type="radio" name="game" value="scans"><span>Scans</span></label>
     <label><input type="radio" name="game" value="rain"><span>Rain</span></label>
     <label><input type="radio" name="game" value="time"><span>Time</span></label>
@@ -31,6 +33,8 @@
     <label><input type="radio" name="game" value="pong"><span>Table tennis</span></label>
   </fieldset>
   <p data-for="strings">Pinch and pull a string out of the air. Flick a fingertip through it to play. Longer strings sound lower.</p>
+  <p data-for="drums" hidden>Six drums and cymbals hang in the air, with a stick in each of your hands. Add a band, or record a loop and play over it.</p>
+  <p data-for="pottery" hidden>Shape a lump of clay on a turning wheel. Its form makes the music: wide is low and narrow is high. Save it for a 3D printer.</p>
   <p data-for="scans" hidden>Cut through real MRI scans with your flat hand: people, a penguin, a toucan and thousands more. Pinch to turn them.</p>
   <p data-for="rain" hidden>It rains in your room. The drops land on you and bounce off, and you can catch them.</p>
   <p data-for="time" hidden>Hold time between your fingers. Close them and a flower goes back into its bud, a rocket lands and a tower rises. Open them and time goes on.</p>
@@ -93,6 +97,8 @@
   <label>Mode
     <select id="game">
       <option value="strings">Strings</option>
+      <option value="drums">Drums</option>
+      <option value="pottery">Pottery</option>
       <option value="scans">Scans</option>
       <option value="rain">Rain</option>
       <option value="time">Time</option>

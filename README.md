@@ -2,7 +2,7 @@
 
 # Midair
 
-Pull strings out of the air and play them in front of your webcam. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
+Pull strings out of the air and play them in front of your webcam. Drum in the air, or shape a pot that plays its own form. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
 [Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Play together](#play-together) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
@@ -48,6 +48,18 @@ Harp fills the air with up to 15 tuned strings. Record saves a video with sound 
 ## Other modes
 
 Pick a mode on the start page or in the bar. Every mode uses the sound and scale you chose.
+
+### Drums
+
+![Six drums and cymbals, and a pot with rings of glaze on a turning wheel](docs/drums-pottery.webp)
+
+Hi-hat, snare, bass drum, two toms and a crash cymbal hang in the air. Hold your hands as if there is a stick in each and hit a drum from above; a harder stroke is louder. You can also tap the drums, or press 1 to 6. Loop, Band, Tempo and MIDI work here as they do in [Strings](#chords-loops-and-a-band), and what the band plays shows on the drums.
+
+### Pottery
+
+A lump of clay turns on a wheel. Press it from the side with your hand and it gets thinner and taller. Go in from above to open it, then move outwards to make it wider. A hand on the side that moves up pulls the clay along. Pinch beside the pot to paint a ring of glaze.
+
+With a mouse or a finger you drag in the same way, and Paint switches between shaping and painting. The wheel reads the pot from the bottom up and plays it: wide is low and narrow is high. "Save for 3D printing" gives a closed STL file in millimetres, with a wall of at least 4.5 mm.
 
 ### Scans
 
@@ -139,7 +151,7 @@ Under More you choose how your hands look, in every mode except Table tennis: do
 
 ## Chords, loops and a band
 
-These are for Strings. Loop is in the bar, and Music opens the rest. All of it also works with a pinch in the air.
+These are for Strings and Drums. Loop is in the bar, and Music opens the rest. All of it also works with a pinch in the air.
 
 | Choice | What it does |
 | --- | --- |
@@ -221,6 +233,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
+| `sticks.js`, `clay.js` | When a stick hits a drum; what clay does under your hands, and the file for a 3D printer. No page needed, so the tests cover them |
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
 | `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
@@ -296,7 +309,7 @@ The modes that are new in 5.0, on the same M4 with a 30 fps camera clip and hand
 
 Six picked scans opened in 0.3 to 0.7 seconds from the live site. One scan of 6 MB from OpenNeuro took 1.4 and 6.3 seconds on two tries, and "Surprise me" can take longer. Naming the parts of a head took 1.7 and 3.4 seconds. Rain looks again how far away everything is about 20 times per second.
 
-Time and the styles of hands, new in 5.1, were measured with scripted hands that keep opening and closing. All ten videos ran at 60 pictures per second at 1280 x 720, each with a style of its own. On a phone-sized page with the CPU slowed down four times, the four heaviest styles (exoskeleton, X-ray, neon and fire) ran at 60 too.
+Time and the styles of hands, new in 6.0, were measured with scripted hands that keep opening and closing. All ten videos ran at 60 pictures per second at 1280 x 720, each with a style of its own. On a phone-sized page with the CPU slowed down four times, the four heaviest styles (exoskeleton, X-ray, neon and fire) ran at 60 too. Drums and Pottery ran at 60 at 1280 x 720 with hand tracking on, also with the CPU slowed down four times.
 
 The printed racket in made pictures of a swing (`tests/markers.test.js`):
 
@@ -388,6 +401,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - A second hand can take a third of a second to be noticed.
 - Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
 - Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
+- Drums and Pottery were tested with scripted hands, a mouse and touch, not yet with real hands. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.

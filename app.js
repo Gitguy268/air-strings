@@ -302,7 +302,8 @@
     for (const file of ['band.js', 'music.js']) await script(file);
     await Promise.all(DRUMS.map(loadDrum));
     return music = AirMusic.create({
-      $, tell, script, ring, drum, bass, audio: () => audio, scale: () => $('scale').value,
+      $, tell, script, ring, bass, audio: () => audio,
+      drum(name, force, delay) { drum(name, force, delay); extra?.struck?.(name, force, delay); }, scale: () => $('scale').value,
       light(note, force) {
         const string = air.strings.find((s) => s.note.midi === note);
         if (string) string.hit = { t: performance.now(), speed: 200 + 3000 * force, along: 0.4 };
@@ -937,7 +938,7 @@
   addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && mode !== 'start') { e.preventDefault(); return undo(); }
     if ((e.repeat && !extra?.keepsGoing) || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
-    if (extra?.key && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
+    if (extra?.key && (!['BUTTON', 'INPUT'].includes(e.target.tagName) || (e.target.tagName === 'BUTTON' && /^\d$/.test(e.key)))) {
       wakeAudio();
       if (extra.key(e.key)) e.preventDefault();
     }
@@ -1329,6 +1330,8 @@
     scans: { files: ['gestures.js', 'gl.js', 'nifti.js', 'knife.js', 'modes/scans.js'] },
     rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'modes/rain.js'], camera: true },
     time: { files: ['clips.js', 'modes/time.js'] },
+    drums: { files: ['sticks.js', 'modes/drums.js'] },
+    pottery: { files: ['clay.js', 'modes/pottery.js'] },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
@@ -1365,6 +1368,14 @@
       return at;
     },
     step: (index) => noteAt(index, $('scale').value),
+    // A drum that you play yourself: the loop hears it too.
+    drum(name, force, delay = 0) {
+      if (audio?.ctx.state !== 'running') return;
+      drum(name, force, delay);
+      music?.heard([{ drum: name, force, delay }], 0);
+    },
+    loadDrums() { if (audio) for (const name of DRUMS) Promise.resolve(loadDrum(name)).catch((e) => { delete drums[name]; console.error(e); tell('The drums did not load. Check your connection and pick this mode again.'); }); },
+    get latency() { return audio?.ctx.outputLatency || 0; }, // seconds between playing and hearing
     get clock() { return audio?.ctx.state === 'running' ? audio.ctx.currentTime : 0; },
     get audio() { return audio; },
     // The camera picture, small, for modes that paint over it.

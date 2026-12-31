@@ -61,7 +61,7 @@ Third-party parts keep their own licences:
   Olivares-Mercado, Gabriel Sanchez-Perez, Keiji Yanai and Hiroki Takahashi, https://gibranbenitez.github.io/IPN_Hand/:
   CC BY 4.0. Tested on VERA-Hand by Gibran Benitez-Garcia and Hiroki Takahashi,
   https://github.com/GibranBenitez/VERA-Hand: MIT. No pictures or points of these sets are in this repository.
-- three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree and Table tennis from cdn.jsdelivr.net. Not
+- three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree, Pottery and Table tennis from cdn.jsdelivr.net. Not
   included here.
 - 3d-pong by Ali Agabalazade, https://github.com/AliAgabalayev/3d-pong at commit 5cf525d: MIT, full text below.
   pong-physics.js is a port of its physics, rival, rules and aiming help, markers.js follows its marker strip, and
