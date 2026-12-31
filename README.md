@@ -141,6 +141,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
 | `record.html` | Records the points of your hands, and the video if you ask for it, to test all this on real movements |
+| `speed.html` | Shows in half a minute what hand tracking costs on your device |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
@@ -245,7 +246,7 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking was tested with recordings and in desktop browsers, not yet live on a phone. With Fast a few more flicks stay silent there.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking works in desktop browsers and on recordings, but in a first try on that iPhone it did not keep up, and why is not known yet. The scores for the iPhone above come from its recording, followed on a Mac.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
