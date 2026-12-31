@@ -224,5 +224,5 @@
   }
 
   if (typeof module !== 'undefined') module.exports = { engine, orElse };
-  else root.AirTracker = { createTracker };
+  else root.AirTracker = { createTracker, TASKS, MODELS };
 })(globalThis);

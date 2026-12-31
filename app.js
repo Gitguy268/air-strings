@@ -601,6 +601,7 @@
       if (!extra) air.clear();
       setMode('camera');
       useTracking();
+      useGrills();
       if (game !== 'strings') enter();
       else { tell(stringsHint(), true); practice.begin(game); }
     } catch (error) {
@@ -654,6 +655,33 @@
     }
   }
   let onFast = null; // what the running camera does with its answers
+
+  // --- Grills: titanium on your teeth, in grills.js. It loads when you ask for it and the camera is on.
+
+  let grills = null;
+  let loadingGrills = false;
+  async function useGrills() {
+    if (!$('grills').checked) { grills?.close(); grills = null; return; }
+    if (grills || loadingGrills || mode !== 'camera') return;
+    loadingGrills = true;
+    const failed = (error) => {
+      console.error(error);
+      grills = null;
+      $('grills').checked = false;
+      tell('Grills did not load. Check your connection and turn it on again.');
+    };
+    try {
+      await script('gl.js');
+      await script('grills.js');
+      const made_ = await AirGrills.createGrills(kit, failed);
+      // You may have changed your mind while it was loading.
+      if ($('grills').checked) grills = made_; else made_.close();
+    } catch (error) {
+      failed(error);
+    } finally {
+      loadingGrills = false;
+    }
+  }
 
   function stopCamera() {
     cameraWanted = false;
@@ -1245,8 +1273,11 @@
   let drawnAt = performance.now();
   function draw(now, picture, dt) {
     g.setTransform(density * ratio, 0, 0, density * ratio, 0, 0);
-    if (picture || (recorder && !extra?.opaque)) drawBackground(picture?.canvas);
+    const metal = mode === 'camera' && !extra?.opaque ? grills : null;
+    // The video behind the canvas may be a picture further than the metal, so then the canvas paints both.
+    if (picture || metal?.showing || (recorder && !extra?.opaque)) drawBackground(picture?.canvas);
     else g.clearRect(0, 0, width, height);
+    metal?.draw(g, picture?.canvas ?? video, now, picture?.t);
     extra?.draw(g, now, dt);
     for (const string of air.strings) drawString(string, now);
     practice.draw(g);
@@ -1614,6 +1645,12 @@
   $('tracking').onchange = () => { keep('tracking', $('tracking').value); useTracking(); };
   $('shortcuts').checked = kept('shortcuts') === 'on';
   $('shortcuts').onchange = () => keep('shortcuts', $('shortcuts').checked ? 'on' : 'off');
+  $('grills').checked = kept('grills') === 'on';
+  $('grills').onchange = () => {
+    keep('grills', $('grills').checked ? 'on' : 'off');
+    useGrills();
+    if ($('grills').checked) tell(mode === 'camera' ? 'Show your teeth.' : 'Turn the camera on and show your teeth.', true);
+  };
   try { air.setFit(JSON.parse(kept('pinch'))); } catch { /* the usual pinch */ }
   $('game').onchange = () => { wakeAudio(); pick($('game').value); };
   for (const choice of document.querySelectorAll('#games input')) choice.onchange = () => pick(choice.value);

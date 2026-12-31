@@ -131,6 +131,10 @@ Turn on Gesture shortcuts under More for the special gestures. They are off at f
 | Vanish | Point with one finger to draw, open your hand to finish |
 | Tree | Open hand: floor. Circles going up: tree. Pinch at the top: star. Circles again: lights. Two open hands: presents. Heart: reindeer. Fist that opens: snow |
 
+### Grills
+
+Turn on Grills under More and show your teeth: they turn to titanium, the upper row and the lower one. The idea comes from the cover of the album BULLY by Ye; the metal is drawn by the page, and nothing of the photo is used. It works in every mode that shows you, so not in Time, Tree and Table tennis.
+
 ## Sounds and looks
 
 | Group | Sounds |
@@ -239,6 +243,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
 | `depth.js`, `fire.js` | Sees how far away things are; the fire of DOOM. Both for Rain |
 | `hands.js` | Draws the styles of hands |
+| `grills.js` | Finds your face and puts metal on your teeth. Loads when you turn Grills on |
 | `clips.js`, `clips/` | Turns the gap between your fingers into a moment; the videos of Time, their makers and licences |
 | `scans/` | The picked scans with their source and licence, and the list of open datasets |
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
@@ -281,9 +286,11 @@ In Rain [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-an
 
 A normal video only runs forward well, because most of its pictures say what changed since the one before. A clip of Time is 120 whole pictures in one file, so every moment opens equally fast. The page unpacks the ones around you first and fades between two of them.
 
+Grills asks MediaPipe's [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) where your lips are. It knows no teeth, so a shader finds those in the live picture: less red than lips, not dark, and with lips or the dark of your mouth both above and below. The seams follow your skull and your jaw instead of your lips. Between two answers the metal moves on in the direction your head was going.
+
 The table tennis physics, rival and marker sheet come from [3d-pong](https://github.com/AliAgabalayev/3d-pong) by Ali Agabalazade, ported from Godot. The markers are read with [js-aruco2](https://github.com/damianofalcioni/js-aruco2). When a swing smears them, `markers.js` looks for the same pattern smeared in the same direction.
 
-The video stays in your browser. Starting the camera downloads about 15 MB of tracking code and models from jsDelivr, Google and this site. A picked scan is 0.7 to 6 MB, a video of Time 1.4 to 7 MB, Rain adds 19 MB from Hugging Face and a runtime, Vanish adds 250 KB, and Tree and Table tennis load three.js from jsDelivr.
+The video stays in your browser. Starting the camera downloads about 15 MB of tracking code and models from jsDelivr, Google and this site. A picked scan is 0.7 to 6 MB, a video of Time 1.4 to 7 MB, Rain adds 19 MB from Hugging Face and a runtime, Vanish adds 250 KB, Grills 3.8 MB, and Tree and Table tennis load three.js from jsDelivr.
 
 ## Speed
 
@@ -442,6 +449,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - Scans and Rain have not been tried on a real phone yet. Phones skip scans over 25 MB.
 - Time and the styles of hands were tested with scripted hands and recorded hand points, not yet with a real hand or on a real phone. A style is drawn flat over your hand, so it fits less well when you turn your hand sideways.
 - In Rain things close behind each other look like one thing, and drops and flames follow a quick movement a little late.
+- Grills was tested on a Mac with two recordings of one person who talks, in warm evening light, not yet live, on a phone, in daylight or with another face. On a Mac the hands stay as quick with it. In a quick movement it covers a part of your teeth, and far from the camera teeth are only a few pixels. In Panes the picture inside a pane shows your own teeth.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
 - The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute. The network that sees touch brings that to about one or fewer.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
