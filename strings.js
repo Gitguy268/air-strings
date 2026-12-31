@@ -18,6 +18,8 @@
   const MIN_SPEED = 260;
   const BOW_SPEED = 60;
   const REPLUCK_MS = 100;
+  const STROKE_MS = 250; // fingers of one hand that follow each other through a string this soon play it once
+  const HOLD_MS = 150; // a pinch lasts this long before it pulls a new string
 
   const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const SCALES = {
@@ -107,8 +109,9 @@
     }
 
     // One fingertip or pointer moved from p to q in dt milliseconds, `delay` ms ago.
-    // `marks` remembers per string whether this fingertip has been clear of it since it last played it.
-    function path(p, q, dt, t, { palm = PALM, delay = 0, marks = null } = {}) {
+    // `marks` remembers per string whether this fingertip has been clear of it since it last played it, and `strokes`
+    // which finger of the hand passed it last, which way and when.
+    function path(p, q, dt, t, { palm = PALM, delay = 0, marks = null, strokes = null } = {}) {
       const speed = dist(p, q) / Math.max(dt, 1) * 1000 * PALM / palm;
       if (bowed) return bow(p, q, speed, palm, t);
       if (marks) {
@@ -136,6 +139,9 @@
         }
         if (t - s.hitAt < REPLUCK_MS || (mark && !mark.clear)) continue;
         marks?.set(s, { t, clear: false, expect: c.when * reach > 1 ? c.way : 0 });
+        const stroke = strokes?.get(s);
+        strokes?.set(s, { t, way: c.way, finger: marks });
+        if (stroke && stroke.finger !== marks && stroke.way === c.way && t - stroke.t < STROKE_MS) continue;
         hits.push({ s, ...c });
       }
       hits.sort((x, y) => x.when - y.when);
@@ -189,9 +195,10 @@
         if (pulled > 6) play(s, clamp(pulled * 40, MIN_SPEED, 6000), along, t);
       } else if ([...held.values()].some((h) => h.grip?.string === s)) {
         return; // another hand or finger still holds it
-      } else if (length(s) < REMOVE_BELOW) {
+      } else if (length(s) < (s.least ?? REMOVE_BELOW)) {
         remove(s);
       } else {
+        delete s.least;
         emit({ type: 'let-go', string: s, length: length(s) });
       }
     }
@@ -205,11 +212,11 @@
     }
 
     // A mouse, a finger on the screen or a pinching hand. `aim` is where it meant to press; `pull` is how far it has to
-    // move in an empty spot before it makes a string.
-    function down(id, p, { aim = p, reach = 0, pull = Infinity } = {}) {
+    // move in an empty spot before it makes a string, `hold` for how long it has to press, and `least` how long that string must be to stay.
+    function down(id, p, { aim = p, reach = 0, pull = Infinity, hold = 0, least, t = 0 } = {}) {
       const grip = grab(aim, reach);
       const others = [...held.values()];
-      const me = { p, from: p, pull, grip, off: { x: 0, y: 0 }, draft: false };
+      const me = { p, from: p, pull, since: t + hold, least, grip, off: { x: 0, y: 0 }, draft: false };
       const put = (h, string, part, q) => { h.grip = { string, part }; h.off = { x: string[part].x - q.x, y: string[part].y - q.y }; };
       held.set(id, me);
       if (grip) {
@@ -234,13 +241,13 @@
     }
 
     // True while it holds something.
-    function move(id, p) {
+    function move(id, p, { t = Infinity } = {}) {
       const h = held.get(id);
       if (!h) return false;
       h.p = p;
       if (h.grip) { drag(h.grip, { x: p.x + h.off.x, y: p.y + h.off.y }); return true; }
-      if (dist(h.from, p) < h.pull) return false;
-      h.grip = { string: add(h.from, p), part: 'b' };
+      if (dist(h.from, p) < h.pull || t < h.since) return false;
+      h.grip = { string: add(h.from, p, { least: h.least }), part: 'b' };
       h.draft = true;
       emit({ type: 'pull', string: h.grip.string });
       return true;
@@ -257,15 +264,15 @@
 
     // In place of the strings, something else can take the hands: a mode, or a button on the screen.
     let taker = null;
-    const mine = { down: (id, p, more) => down(id, p, { ...more, pull: more.hand.palm * 0.3 }), move, up };
+    const mine = { down: (id, p, more) => down(id, p, { ...more, pull: more.hand.palm * 0.5, hold: HOLD_MS, least: clamp(more.hand.palm * 0.8, 90, 140) }), move, up };
     const hands = createHands({
       to: Object.fromEntries(['down', 'move', 'up'].map((what) => [what, (...all) => (taker ?? mine)[what](...all)])),
       flick: path,
       emit,
     });
 
-    function glide(t) {
-      hands.glide(t);
+    function glide(t, at) {
+      hands.glide(t, at);
       for (const s of strings) {
         if (!s.bow || t - s.bow.t < 100) continue;
         s.bow = null;

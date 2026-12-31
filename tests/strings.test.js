@@ -158,3 +158,33 @@ test('a harder pluck is brighter, every pluck fades and stays in range', () => {
   };
   assert.ok(bright(1) > bright(0) * 1.5);
 });
+
+test('fingers of one hand that follow each other play a string once, the way back plays again', () => {
+  const { air, log } = setup();
+  air.add({ x: 500, y: 100 }, { x: 500, y: 500 });
+  const strokes = new WeakMap();
+  const fingers = Array.from({ length: 4 }, () => new WeakMap());
+  const pass = (finger, from, to, t) => air.path({ x: from, y: 300 }, { x: to, y: 300 }, 33, t, { marks: fingers[finger], strokes });
+  const plays = () => log.filter((e) => e.type === 'play').length;
+  fingers.forEach((_, i) => pass(i, 460, 540, 1000 + i * 120));
+  assert.equal(plays(), 1);
+  fingers.forEach((_, i) => { pass(i, 545, 540, 1600 + i * 120); pass(i, 540, 460, 1633 + i * 120); });
+  assert.equal(plays(), 2);
+});
+
+test('a hand that pinches by accident leaves no tiny string', () => {
+  const { air, types } = setup();
+  const more = { hand: { palm: 100 }, t: 0 };
+  air.mine.down('hand', { x: 300, y: 300 }, more);
+  air.mine.move('hand', { x: 420, y: 300 }, { t: 60 });
+  assert.equal(air.strings.length, 0, 'not at once');
+  air.mine.move('hand', { x: 370, y: 300 }, { t: 200 });
+  assert.equal(air.strings.length, 1);
+  air.mine.up('hand', { x: 370, y: 300 }, { t: 300 });
+  assert.equal(air.strings.length, 0);
+  air.mine.down('hand', { x: 300, y: 300 }, { ...more, t: 1000 });
+  air.mine.move('hand', { x: 420, y: 300 }, { t: 1300 });
+  air.mine.up('hand', { x: 420, y: 300 }, { t: 1400 });
+  assert.equal(air.strings.length, 1);
+  assert.equal(types().at(-1), 'let-go');
+});

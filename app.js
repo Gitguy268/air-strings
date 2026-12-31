@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const { LONG_EDGE, REMOVE_BELOW, pointAt, bendRatio, noteAt, createAir, pluck } = AirStrings;
-  const { reachOf, createFit } = AirPointer;
+  const { reachOf, createFit, createStep } = AirPointer;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
   const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
@@ -103,7 +103,10 @@
     // The limiter lets the first milliseconds of a big strum through, so leave room above it.
     const out = new GainNode(ctx, { gain: 0.72 });
     limiter.connect(out).connect(ctx.destination);
-    audio = { ctx, input, out };
+    // A song is loud already. This only catches the peaks when several strings sound at once.
+    const songs = new DynamicsCompressorNode(ctx, { threshold: -8, knee: 6, ratio: 20, attack: 0.002, release: 0.15 });
+    songs.connect(out);
+    audio = { ctx, input, songs, out };
     loadSound();
   }
 
@@ -125,10 +128,12 @@
 
   async function loadSound() {
     const id = $('sound').value;
-    const { notes, bowed, name } = SOUNDS[id];
+    showSong();
     recordings = null;
     air.setBowed(false);
     silence();
+    if (id === 'song') { if (!song && !extra) tell('Choose a song from this device. It is not uploaded.'); return; }
+    const { notes, bowed, name } = SOUNDS[id];
     if ($('status').textContent.includes('air string')) tell('');
     if (!notes || !audio) return;
     tell(`Loading ${name.toLowerCase()}…`);
@@ -170,8 +175,8 @@
     return plucked.get(key);
   }
 
-  function startVoice(string, { buffer, rate, from }, level, along, start, cutoff) {
-    const { ctx, input } = audio;
+  function startVoice(string, { buffer, rate, from }, level, along, start, cutoff, input = audio.input) {
+    const { ctx } = audio;
     const source = new AudioBufferSourceNode(ctx, { buffer, playbackRate: rate * bendRatio(string) });
     const gain = new GainNode(ctx, { gain: level });
     const pan = new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, (pointAt(string, along).x / width - 0.5) * 1.2)) });
@@ -193,6 +198,7 @@
   function sound(string, speed, along, delay) {
     if (!audio || audio.ctx.state !== 'running') return;
     const force = Math.min(1, Math.max(0, (speed - 200) / 4000)) ** 0.6;
+    if (song && $('sound').value === 'song' && air.strings.includes(string)) return sing(string, force, along, delay);
     const what = recordings ? recorded(string.note) : pluckedBuffer(string.note, force, along);
     // A soft touch has fewer overtones. The page's own string already has that built in.
     const cutoff = recordings ? Math.max(string.note.freq * 3, 1000 * 2 ** (force * 5)) : Infinity;
@@ -226,8 +232,113 @@
     voices.delete(string);
   }
 
+  // --- Your own song: song.js finds the beats and says which piece a flick plays.
+
+  let song = null; // { name, buffer, plan, finder }
+  let opening = null; // the song you picked last, while its beats are being found
+  let singer = null; // the piece that sounds when flicks play the song in order: { source, gain, string, pitch, end }
+
+  function showSong() {
+    const on = $('sound').value === 'song';
+    const own = $('way').value === 'own';
+    $('song-file').hidden = !on;
+    $('song-file').textContent = song ? 'Song…' : 'Choose a song';
+    $('way').hidden = !on || !song;
+    $('song-again').hidden = !on || !song || own;
+    $('song-part').hidden = !on || !song || !own;
+    buttonsAt = -Infinity;
+  }
+
+  const songHint = () => ($('way').value === 'own' ? 'Every string has its own beat of the song. Next part gives them other ones.'
+    : 'Every flick plays the next beat. Keep the rhythm and the song plays on.');
+
+  async function openSong(file) {
+    wakeAudio();
+    const name = file.name.replace(/\.[^.]+$/, '');
+    if (file.size > 150e6) return tell('This file is too large. Pick a song of up to 150 MB.');
+    tell(`Opening ${name}…`);
+    let buffer;
+    try {
+      const [data] = await Promise.all([file.arrayBuffer(), script('song.js')]);
+      buffer = await audio.ctx.decodeAudioData(data);
+    } catch (error) {
+      console.error(error);
+      return tell(`${file.name} cannot be played here. Try an mp3, m4a or wav file. Songs from Apple Music are protected.`);
+    }
+    if (buffer.duration < 2 || buffer.duration > 1200) return tell('Pick a song between 2 seconds and 20 minutes long.');
+    opening?.finder?.close();
+    stopSinging();
+    const small = new OfflineAudioContext(1, Math.ceil(buffer.duration * AirSong.RATE), AirSong.RATE);
+    const source = new AudioBufferSourceNode(small, { buffer });
+    source.connect(small.destination);
+    source.start();
+    tell(`Finding the beat of ${name}…`);
+    const mine = opening = { name, buffer, plan: AirSong.createSong(buffer.duration) };
+    const samples = (await small.startRendering()).getChannelData(0).slice();
+    if (opening !== mine) return; // you picked another one
+    mine.finder = AirSong.findBeats(samples, new URL(`${FILES}models/beats.onnx`, location.href).href, {
+      onBeats(beats, bars, sure) {
+        mine.plan.setBeats(beats, bars);
+        if (song === mine || sure) return;
+        song = mine;
+        showSong();
+        if ($('sound').value === 'song') tell(songHint(), true);
+      },
+      onFail(error) {
+        // The first guess is already there, so you can play. Without that there are even steps.
+        console.warn('Beats without the network:', error);
+        if (song !== mine) { song = mine; showSong(); }
+        if ($('sound').value === 'song') tell(songHint(), true);
+      },
+    });
+    if ($('sound').value !== 'song') { $('sound').value = 'song'; $('sound').onchange(); }
+  }
+
+  function stopSinging(at = audio?.ctx.currentTime) {
+    if (!singer) return;
+    singer.gain.gain.cancelScheduledValues(at);
+    singer.gain.gain.setTargetAtTime(0, at, 0.005);
+    singer.source.stop(at + 0.06);
+    singer = null;
+  }
+
+  function sing(string, force, along, delay) {
+    const { ctx, songs } = audio;
+    const now = ctx.currentTime;
+    const level = 0.4 + 0.4 * force;
+    if ($('way').value === 'own') {
+      const { from, length } = song.plan.own(air.strings.indexOf(string));
+      const { gain, source } = startVoice(string, { buffer: song.buffer, rate: 1, from }, level, along, now + delay, Infinity, songs);
+      gain.gain.setTargetAtTime(0, now + delay + length, 0.015);
+      source.stop(now + delay + length + 0.2);
+      return;
+    }
+    const piece = song.plan.flick(now);
+    if (!piece) return;
+    if (piece.goOn && singer) {
+      singer.gain.gain.cancelScheduledValues(now);
+      singer.gain.gain.setTargetAtTime(level, now, 0.02);
+    } else {
+      stopSinging();
+      const source = new AudioBufferSourceNode(ctx, { buffer: song.buffer });
+      const gain = new GainNode(ctx, { gain: 0 });
+      source.connect(gain).connect(songs);
+      gain.gain.setTargetAtTime(level, now, 0.002);
+      source.start(now, piece.from);
+      singer = { source, gain, pitch: 1 };
+    }
+    singer.gain.gain.setTargetAtTime(0, piece.end, 0.02);
+    Object.assign(singer, { string, end: piece.end });
+  }
+
   // A string that is retuned or bent while it rings slides to its new pitch.
   function slide() {
+    if (singer && audio.ctx.currentTime > singer.end + 0.3) stopSinging();
+    if (singer && bendRatio(singer.string) !== singer.pitch) {
+      singer.pitch = bendRatio(singer.string);
+      singer.source.playbackRate.setTargetAtTime(singer.pitch, audio.ctx.currentTime, 0.015);
+      song.plan.lose();
+    }
     for (const [string, v] of voices) {
       const pitch = string.note.freq / v.freq * bendRatio(string);
       if (pitch === v.pitch) continue;
@@ -293,7 +404,7 @@
   let cameraWanted = false;
   let lastTip = 0;
   let awake = null;
-  const speed = { fps: 0, gap: 100, ms: 0, at: 0, delay: 0, delegate: '', get: 0 };
+  const speed = { fps: 0, gap: 100, ms: 0, at: 0, delay: 0, delegate: '', get: 0, real: 0 };
   let fast = null; // follows the hands between two answers of the tracker, or null for Normal
   let loadingFast = null;
   const fastMs = []; // how long it took over the last pictures
@@ -429,6 +540,25 @@
     return { x: (width - w) / 2, y: (height - h) / 2, w, h };
   }
 
+  // --- Picture in step with your hands: an option. The page keeps the last camera pictures and shows the one that the
+  // tracker has already seen, so the hands are drawn exactly where they are in it.
+
+  const inStep = () => $('picture').value === 'step' && mode === 'camera' && !extra;
+  let step = createStep();
+  let film = []; // { canvas, t }, oldest first
+  function keepPicture(t) {
+    const canvas = film.length < 14 ? document.createElement('canvas') : film.shift().canvas;
+    const [w, h] = [video.videoWidth, video.videoHeight];
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    canvas.getContext('2d', { alpha: false }).drawImage(video, 0, 0);
+    film.push({ canvas, t });
+  }
+  function pictureFor(now) {
+    if (!inStep()) return null;
+    const at = step.at(now);
+    return at === null ? null : film.findLast((f) => f.t <= at) ?? film[0] ?? null;
+  }
+
   // One picture is with the tracker at a time. When it comes back, the newest one goes next.
   function watchCamera(mine) {
     let busy = false;
@@ -436,9 +566,12 @@
     let shown = -Infinity; // the newest picture of which the hands were shown
     const times = new Map(); // of the pictures that fast tracking has: when they were made
     const plain = new Map(); // the tracker's own answers, for when fast tracking is unsure
+    step = createStep();
+    film = [];
     function show(hands, seen, when, for_ = extra) {
       if (seen <= shown) return; // a late correction of a picture already shown counts from the next one
       shown = seen;
+      if (inStep()) step.answer(performance.now(), seen);
       followHands(hands, seen, when);
       if (extra === for_) extra?.track?.(air.hands, seen, when);
     }
@@ -469,7 +602,9 @@
       tick(next);
       if (mode !== 'camera' || document.hidden) return;
       waiting = { seen: performance.now(), taken: info.captureTime };
-      if (fast?.free && !extra?.plain) waiting.sent = hurry(waiting).catch((e) => console.error(e));
+      if (inStep()) keepPicture(waiting.seen);
+      // In step the tracker's own answers are in time, and they are more exact.
+      else if (fast?.free && !extra?.plain) waiting.sent = hurry(waiting).catch((e) => console.error(e));
       if (!busy) follow();
     };
     async function follow() {
@@ -485,7 +620,8 @@
           const { hands, person, ms, delegate } = await tracker.detect(picture, Boolean(for_?.person));
           if (stream !== mine) return;
           await sent;
-          if (fast && times.has(seen)) { plain.set(seen, hands); fast.answer(hands, seen); }
+          speed.real += (performance.now() - when - speed.real) * 0.1;
+          if (fast && times.has(seen) && !inStep()) { plain.set(seen, hands); fast.answer(hands, seen); }
           else show(hands, seen, when, for_);
           if (person && extra && extra === for_) extra.person(person);
           speed.ms += (ms - speed.ms) * 0.1;
@@ -619,7 +755,7 @@
     },
     move(id, p, more) {
       if (onButton.has(id)) return;
-      if (extra) extra.pointer?.('move', p, asEvent(id, more)); else air.mine.move(id, p);
+      if (extra) extra.pointer?.('move', p, asEvent(id, more)); else air.mine.move(id, p, more);
       practice.on('move', p);
     },
     up(id, p, more) {
@@ -701,14 +837,14 @@
   function fillHarp() { air.harp(width, height - barHeight()); }
 
   // The page behind the canvas shows the camera or a plain colour. A recording needs them in the canvas itself.
-  function drawBackground() {
+  function drawBackground(picture = video) {
     g.fillStyle = look.page;
     if (mode !== 'camera' || !video.videoWidth) return g.fillRect(0, 0, width, height);
     const { x, y, w, h } = cover();
     g.save();
     g.translate(width, 0);
     g.scale(-1, 1);
-    g.drawImage(video, x, y, w, h);
+    g.drawImage(picture, x, y, w, h);
     g.restore();
     if (!look.fade) return;
     g.save();
@@ -781,7 +917,7 @@
     drawEnd(a, string);
     drawEnd(b, string);
 
-    const label = long < REMOVE_BELOW ? 'remove' : look.label?.(string.note.name) ?? flat(string.note.name);
+    const label = long < (string.least ?? REMOVE_BELOW) ? 'remove' : look.label?.(string.note.name) ?? flat(string.note.name);
     const top = a.y < b.y ? a : b;
     g.font = look.font;
     g.textAlign = 'center';
@@ -860,10 +996,12 @@
       g.beginPath();
       g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * share);
     };
-    const button = hand.held ? null : buttonAt(hand.point, now);
+    // Not while the hand flies past: you are playing then, and everything would flash.
+    const calmHand = Math.hypot(...hand.drift ?? [0, 0]) * 1000 < 2.5 * hand.palm;
+    const button = hand.held || !calmHand ? null : buttonAt(hand.point, now);
     if (button) near.add(button);
     if (extra?.ownHands && !button) return;
-    const target = hand.held || button || hand.lost ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
+    const target = hand.held || button || hand.lost || !calmHand ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
     if (target) drawTarget(target);
     if (look.hand === 'bones') drawBones(hand);
     else if (!extra) {
@@ -896,6 +1034,17 @@
     }
     g.globalAlpha = 1;
     g.setLineDash([]);
+  }
+
+  // How far you are in your song.
+  function drawSong() {
+    const y = height - barHeight() - 3;
+    for (const [colour, alpha, share] of [[look.edge, 0.6, 1], [look.ink, 0.9, song.plan.share]]) {
+      g.globalAlpha = alpha;
+      g.fillStyle = colour;
+      g.fillRect(0, y, width * share, 3);
+    }
+    g.globalAlpha = 1;
   }
 
   // Lights up what a pinch would take now: a point, a line or an outline.
@@ -962,14 +1111,15 @@
 
   let recorder = null;
   let drawnAt = performance.now();
-  function draw(now) {
+  function draw(now, picture) {
     g.setTransform(density * ratio, 0, 0, density * ratio, 0, 0);
-    if (recorder && !extra?.opaque) drawBackground();
+    if (picture || (recorder && !extra?.opaque)) drawBackground(picture?.canvas);
     else g.clearRect(0, 0, width, height);
     extra?.draw(g, now, Math.min(50, now - drawnAt));
     for (const string of air.strings) drawString(string, now);
     practice.draw(g);
     for (const hand of air.hands) drawHand(hand, now);
+    if (song && $('sound').value === 'song' && !extra) drawSong();
     markButtons();
     if (sparks.length) drawSparks(Math.min(50, now - drawnAt));
     if (mode === 'camera' && look.log && !extra) drawPanel();
@@ -989,6 +1139,11 @@
     const share = pace.late / pace.frames;
     Object.assign(pace, { frames: 0, late: 0, since: now });
     if (meter) showMeter(share);
+    // Fewer pixels did not help and it is exactly half: that is what an iPhone does to save power.
+    if (!pace.steps && !pace.told && mode === 'camera' && share > 0.9 && Math.abs(pace.fps - 30) < 1.5 && matchMedia('(pointer: coarse)').matches) {
+      pace.told = true;
+      tell('This phone draws only 30 pictures a second. If Low Power Mode is on, turn it off and everything moves twice as smoothly.', true);
+    }
     if (share < 0.08 || recorder || !pace.steps) return;
     const next = pace.steps.shift();
     if (!next) pace.steps = null;
@@ -1006,7 +1161,8 @@
     $('meter').textContent = [
       `drawing ${Math.round(pace.fps)} fps, ${Math.round(late * 100)}% late, sharpness ${density}`,
       camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate) || '?'} fps`,
-      camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind`,
+      camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind (tracker ${Math.round(speed.real)} ms)`,
+      inStep() && film.length && `picture in step, ${Math.round(performance.now() - (pictureFor(performance.now())?.t ?? performance.now()))} ms old`,
       camera && (fast || fastOff) && `fast tracking ${fastMs.length ? Math.round(fastMs.reduce((a, b) => a + b, 0) / fastMs.length * 10) / 10 : '-'} ms, ${Math.round(speed.get)} ms to get a picture`,
       camera && fastOff,
     ].filter(Boolean).join('\n');
@@ -1014,9 +1170,10 @@
 
   function frame() {
     const now = performance.now();
-    air.glide(now);
+    const picture = pictureFor(now);
+    air.glide(now, picture?.t);
     if (audio) slide();
-    draw(now);
+    draw(now, picture);
     keepPace(now);
     requestAnimationFrame(frame);
   }
@@ -1220,7 +1377,7 @@
 
   // --- Buttons -------------------------------------------------------------------
 
-  function silence() { [...voices.keys()].forEach((s) => hush(s)); }
+  function silence() { [...voices.keys()].forEach((s) => hush(s)); stopSinging(); }
 
   $('with-camera').onclick = () => { wakeAudio(); startCamera(); };
   $('without-camera').onclick = () => {
@@ -1246,6 +1403,7 @@
     if (!list) $('sound').append(list = Object.assign(document.createElement('optgroup'), { label: group }));
     list.append(new Option(name, id));
   }
+  $('sound').append(new Option('Your song…', 'song'));
 
   // Private windows and some file:// pages refuse storage; then choices last until the page closes.
   const keep = (key, value) => { try { localStorage.setItem(`air-strings ${key}`, value); } catch { /* not kept */ } };
@@ -1270,9 +1428,24 @@
     const list = $(key);
     const before = kept(key);
     if ([...list.options].some((o) => o.value === before)) list.value = before;
-    list.onchange = () => { keep(key, list.value); use(); };
+    // Your song is gone when the page closes, so next time the page starts with the sound before it.
+    list.onchange = () => { if (list.value !== 'song') keep(key, list.value); use(); };
     use();
   }
+  $('picture').value = kept('picture') === 'step' ? 'step' : 'live';
+  $('picture').onchange = () => { keep('picture', $('picture').value); step = createStep(); film = []; };
+  $('way').value = kept('way') === 'own' ? 'own' : 'next';
+  $('way').onchange = () => { keep('way', $('way').value); silence(); song?.plan.restart(); showSong(); if (song) tell(songHint(), true); };
+  $('song-file').onclick = () => {
+    wakeAudio();
+    if (navigator.userActivation?.isActive === false) return tell('Tap this button on the screen. Browsers do not open files for a hand in the air.');
+    $('file').click();
+  };
+  $('file').onchange = () => { const [file] = $('file').files; $('file').value = ''; if (file) openSong(file); };
+  $('song-again').onclick = () => { stopSinging(); song.plan.restart(); };
+  $('song-part').onclick = () => song.plan.movePart(Math.max(4, 4 * Math.ceil(air.strings.length / 4)));
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => { e.preventDefault(); const [file] = e.dataTransfer.files; if (file) openSong(file); });
   $('tracking').value = kept('tracking') === 'fast' ? 'fast' : 'normal';
   $('tracking').onchange = () => { keep('tracking', $('tracking').value); useTracking(); };
   $('shortcuts').checked = kept('shortcuts') === 'on';

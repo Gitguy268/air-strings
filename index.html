@@ -47,6 +47,14 @@
   <button id="undo">Undo</button>
   <button id="harp">Harp</button>
   <button id="clear">Clear</button>
+  <button id="song-file" hidden>Choose a song</button>
+  <select id="way" aria-label="What a flick plays" hidden>
+    <option value="next">Next beat</option>
+    <option value="own">Own beats</option>
+  </select>
+  <button id="song-again" hidden>Start again</button>
+  <button id="song-part" hidden>Next part</button>
+  <input type="file" id="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus" hidden>
   <div id="own"></div>
 </div>
 
@@ -85,6 +93,12 @@
       <select id="tracking">
         <option value="normal">Normal</option>
         <option value="fast">Fast</option>
+      </select>
+    </label>
+    <label>Picture
+      <select id="picture">
+        <option value="live">Live</option>
+        <option value="step">In step with your hands</option>
       </select>
     </label>
     <label><input type="checkbox" id="shortcuts"> Gesture shortcuts</label>
