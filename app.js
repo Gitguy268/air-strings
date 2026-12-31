@@ -530,22 +530,18 @@
 
   // Tells you what to change when the page cannot see your hands well.
   const glance = Object.assign(document.createElement('canvas'), { width: 16, height: 9 }).getContext('2d', { willReadFrequently: true });
-  const sight = { at: 0, pictures: 0, problem: '', since: 0 };
+  const sight = { at: 0, problem: '', since: 0 };
   function checkSight(found, now) {
-    sight.pictures++;
     if (now - sight.at < 1000) return;
-    const rate = sight.pictures / (now - sight.at) * 1000;
-    const steady = now - sight.at < 1500;
-    Object.assign(sight, { at: now, pictures: 0 });
+    sight.at = now;
     glance.drawImage(video, 0, 0, 16, 9);
     const { data } = glance.getImageData(0, 0, 16, 9);
     const light = data.reduce((sum, v, i) => sum + (i % 4 === 3 ? 0 : v), 0) / (16 * 9 * 3);
     const outside = ({ points }) => [0, 5, 17].some((i) => points[i].x < 0 || points[i].x > 1 || points[i].y < 0 || points[i].y > 1);
     const palm = ({ points }) => AirPointer.palmOf(points.map((p) => ({ x: p.x * video.videoWidth, y: p.y * video.videoHeight }))) / Math.max(video.videoWidth, video.videoHeight);
     const problem = light < 45 ? 'It is dark. Turn on a light in front of you.'
-      : steady && rate < 14 ? 'The camera is slow. More light in front of you helps.'
-        : found.some(outside) ? 'Keep your whole hand in the picture.'
-          : found.length && Math.max(...found.map(palm)) < 0.035 ? 'Come a little closer.' : '';
+      : found.some(outside) ? 'Keep your whole hand in the picture.'
+        : found.length && Math.max(...found.map(palm)) < 0.035 ? 'Come a little closer.' : '';
     if (problem !== sight.problem) Object.assign(sight, { problem, since: now });
     // Only when it lasts, so that a hand passing the edge says nothing.
     if (!problem || now - sight.since > 1500) $('sight').textContent = problem;

@@ -1,5 +1,6 @@
 // Trains the network in pinch.js on recordings made with record.html and writes pinch-net.js and pinch-net.json.
 //   node scripts/train-pinch.js                 first half of every recording; the second half is for tests/replay.test.js
+//   ONLY=mac,phone node scripts/...             the two recordings behind the network in this repository
 //   ONLY=mac OUT=/tmp/net node scripts/...      one recording, somewhere else, to test on the other one
 // No packages needed; about ten seconds.
 'use strict';
@@ -228,7 +229,7 @@ function train(data, random) {
   };
 }
 
-const recordings = read().filter(({ name }) => !process.env.ONLY || name === `${process.env.ONLY}.json`);
+const recordings = read().filter(({ name }) => !process.env.ONLY || process.env.ONLY.split(',').includes(name.slice(0, -5)));
 if (!recordings.length) throw new Error('No recordings found. Make one with record.html and put it in recordings/.');
 const random = seeded(SEED * 7919 + 3);
 for (let i = 0; i < 9; i++) random();

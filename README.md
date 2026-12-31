@@ -220,7 +220,7 @@ Hands that MediaPipe did not find just before are left out: 8% on the phone and 
 
 Pinches do not get faster. On five people kept out of the training, with the delay of the phone, both ways saw them about 200 ms after the fact, Fast 48 of 130 and Normal 43, each with 15 extra. These people were not asked to pinch, so the numbers only compare the two.
 
-Normal against Fast on two recordings with video of one person, made on 2026-12-31 on a Mac and on an iPhone (Firefox). Those files are not in this repository. MediaPipe's answers are the ones it gave during the recording, and the network then ran on the video on a Mac. The three fixes for flicks in Fast were made after seeing these recordings, so its flicks are not a test on new data; before them they were 3 and 6 of 10:
+Normal against Fast on two recordings with video of one person, made on 2026-12-31 on a Mac and on an iPhone (Firefox). The hand points are `mac-2.json` and `phone-2.json` in [recordings](recordings/README.md), so the columns for Normal can be repeated with `node --test`. The video is not published, so those for Fast cannot. MediaPipe's answers are the ones it gave during the recording, and the network then ran on the video on a Mac. The three fixes for flicks in Fast were made after seeing these recordings, so its flicks are not a test on new data; before them they were 3 and 6 of 10:
 
 | | Mac, Normal | Mac, Fast | iPhone, Normal | iPhone, Fast |
 | --- | --- | --- | --- | --- |

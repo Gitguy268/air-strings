@@ -88,7 +88,7 @@
         let hand = match[i];
         if (!hand) {
           hand = {
-            id: nextId++, side, world, seen: t, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
+            id: nextId++, side, world, seen: t, late: delay, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
             pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
           };
           hands.push(hand);
@@ -109,6 +109,7 @@
           hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
         }
         Object.assign(hand, { raw: points, world, seen: t, gap, bent });
+        hand.late = delay;
         const now = shape ?? { t, points };
         const exact = shape ? fingers(shape.points) : here;
         if (!hand.past.length || now.t > hand.past.at(-1).t) {
@@ -190,7 +191,8 @@
     // Between two camera pictures hands and what they hold keep moving, so 30 camera pictures look like 60.
     function glide(t) {
       for (const hand of hands) {
-        hand.lost = t - hand.seen > GAP_MS;
+        // From when the last answer came: on a phone every answer is about a picture that is this old already.
+        hand.lost = t - hand.seen - hand.late > GAP_MS;
         if (hand.lost) continue;
         // Without a new picture the guess goes back to where the hand was last seen.
         const away = t - hand.seen;
