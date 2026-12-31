@@ -104,10 +104,11 @@
       emit({ type: 'remove', string: s });
     }
 
-    function play(s, speed, along, t, delay = 0) {
+    // `way` is the side it was crossed from, 1 or -1.
+    function play(s, speed, along, t, delay = 0, way = 1) {
       s.hitAt = t;
       s.hit = { t, speed, along };
-      emit({ type: 'play', string: s, speed, along, delay });
+      emit({ type: 'play', string: s, speed, along, delay, way });
     }
 
     // One fingertip or pointer moved from p to q in dt milliseconds, `delay` ms ago.
@@ -148,7 +149,7 @@
       }
       hits.sort((x, y) => x.when - y.when);
       // Strings crossed within one camera frame sound one after another, as a strum does.
-      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt * reach / 1000);
+      for (const h of hits) play(h.s, speed, h.along, t, (h.when - hits[0].when) * dt * reach / 1000, h.way);
     }
 
     function bow(p, q, speed, palm, t) {
@@ -203,6 +204,14 @@
         delete s.least;
         emit({ type: 'let-go', string: s, length: length(s) });
       }
+    }
+
+    // For playing together: is a hand or pointer on it, and the other side moved it. With `step` it keeps that note.
+    const holds = (s) => [...held.values()].some((h) => h.grip?.string === s);
+    function change(s, [a, b], step) {
+      Object.assign(s, { a, b });
+      if (step !== undefined) s.step = step;
+      tune(s);
     }
 
     // What lights up under a pointer before it presses.
@@ -306,7 +315,7 @@
     }
 
     return {
-      strings, add, remove, path, targetAt, drag, down, move, up, glide, clear, save, load, harp, play, mine,
+      strings, add, remove, change, holds, path, targetAt, drag, down, move, up, glide, clear, save, load, harp, play, mine,
       track: hands.track, closed: hands.closed, setFit: hands.setFit, forgetHands: hands.forget,
       get hands() { return hands.list; },
       setScale(name) { scale = name; strings.forEach(tune); },

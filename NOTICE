@@ -66,7 +66,7 @@ Third-party parts keep their own licences:
   above): CC BY 4.0; and on two private videos of the maker. Because of HaGRID this one file is licensed under CC BY-SA 4.0,
   https://creativecommons.org/licenses/by-sa/4.0/, and not under MIT. All code stays MIT. No pictures of these sets are in
   this repository.
-- three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree and Table tennis from cdn.jsdelivr.net. Not
+- three.js 0.188.0 by the three.js authors: MIT. Loaded by Tree, Pottery and Table tennis from cdn.jsdelivr.net. Not
   included here.
 - 3d-pong by Ali Agabalazade, https://github.com/AliAgabalayev/3d-pong at commit 5cf525d: MIT, full text below.
   pong-physics.js is a port of its physics, rival, rules and aiming help, markers.js follows its marker strip, and
@@ -85,7 +85,9 @@ Third-party parts keep their own licences:
   fonts/OFL-anybody.txt.
 - Goudy Bookletter 1911 (fonts/goudy-bookletter-1911.woff2, fewer characters than the original) by Barry
   Schwartz: SIL Open Font License 1.1, see fonts/OFL-goudy-bookletter-1911.txt.
-- The recordings in sounds/ come from the Versilian Community Sample Library by Versilian Studios and
+- vendor/qr: QR Code Generator for JavaScript by Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator: MIT.
+- vendor/jsqr: jsQR by Cozmo, https://github.com/cozmo/jsQR: Apache-2.0. Loaded by Together where the browser cannot read codes itself.
+- The recordings in sounds/ and drums/ come from the Versilian Community Sample Library by Versilian Studios and
   contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
 
 Ideas, no code:

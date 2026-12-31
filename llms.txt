@@ -1,6 +1,6 @@
 # Midair
 
-> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Seven more modes: Scans, Rain, Time, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
+> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Nine more modes: Drums, Pottery, Scans, Rain, Time, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
 - Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
@@ -10,8 +10,12 @@
 - Pinch detection: a small network in plain JavaScript (pinch.js, pinch-net.js), trained with scripts/train-pinch.js on recordings from record.html.
 - Fast hand tracking (on by default): fast.js and models/fast-hands.onnx follow the hands between the answers of MediaPipe. Trained with scripts/train-fast.py on IPN Hand (CC BY 4.0). models/touch.onnx (CC BY-SA 4.0, the only file that is not MIT) sees whether thumb and index finger touch.
 - Your own song: song.js finds the beats of an audio file on the device (models/beats.onnx, Beat This!, MIT). A flick plays the next beat, or each string its own.
+- Loop pedal, chords, a band (drums and bass, four styles, follows your tempo) and MIDI out: band.js, music.js, midi.js. For Strings and Drums.
+- Play together on two devices on the same Wi-Fi, connected by scanning a code (WebRTC, no server, only points and notes): together.js. For Strings.
 - Picture in step with your hands (option): shows the camera picture that belongs to the tracked hands.
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
+- Drums (#drums): six drums and cymbals in the air, a stick in each hand. sticks.js predicts the hit, because a camera is late.
+- Pottery (#pottery): clay on a turning wheel, shaped with hands, mouse or touch. The form plays as music and saves as a closed STL.
 - Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.
 - Rain (#rain): rain, snow or sparks that land on you and your furniture. Depth Anything V2 Small finds what is near.
 - Time (#time): the gap between thumb and index finger is the moment of a video, so a pinch runs time back. Ten public domain or CC BY videos.

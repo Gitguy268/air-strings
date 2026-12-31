@@ -2,9 +2,9 @@
 
 # Midair
 
-Pull strings out of the air and play them in front of your webcam. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
+Pull strings out of the air and play them in front of your webcam. Drum in the air, or shape a pot that plays its own form. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
-[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
+[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Play together](#play-together) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
 [![Test](https://github.com/Gitguy268/midair/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/midair/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -48,6 +48,18 @@ Harp fills the air with up to 15 tuned strings. Record saves a video with sound 
 ## Other modes
 
 Pick a mode on the start page or in the bar. Every mode uses the sound and scale you chose.
+
+### Drums
+
+![Six drums and cymbals, and a pot with rings of glaze on a turning wheel](docs/drums-pottery.webp)
+
+Hi-hat, snare, bass drum, two toms and a crash cymbal hang in the air. Hold your hands as if there is a stick in each and hit a drum from above; a harder stroke is louder. You can also tap the drums, or press 1 to 6. Loop, Band, Tempo and MIDI work here as they do in [Strings](#chords-loops-and-a-band), and what the band plays shows on the drums.
+
+### Pottery
+
+A lump of clay turns on a wheel. Press it from the side with your hand and it gets thinner and taller. Go in from above to open it, then move outwards to make it wider. A hand on the side that moves up pulls the clay along. Pinch beside the pot to paint a ring of glaze.
+
+With a mouse or a finger you drag in the same way, and Paint switches between shaping and painting. The wheel reads the pot from the bottom up and plays it: wide is low and narrow is high. "Save for 3D printing" gives a closed STL file in millimetres, with a wall of at least 4.5 mm.
 
 ### Scans
 
@@ -137,6 +149,34 @@ There are four looks: real strings, a printed songbook, old hi-fi hardware, and 
 
 Under More you choose how your hands look, in every mode except Table tennis: dots, lines, an exoskeleton, an X-ray, neon, a cartoon glove, a hologram, fire, or only the ring between your fingers.
 
+## Chords, loops and a band
+
+These are for Strings and Drums. Loop is in the bar, and Music opens the rest. All of it also works with a pinch in the air.
+
+| Choice | What it does |
+| --- | --- |
+| Loop | Press, play, press again: what you played repeats, in whole bars. Press once more to play a layer over it. Undo takes off the last layer, Stop loop takes off everything |
+| Play | Notes, or chords: a string then strums the chord on its note, in the direction of your flick |
+| Band | Drums and bass in four styles: pop, slow, shuffle and bossa. The bass follows the last string you played |
+| Tempo | Yours follows the beat you play, or choose a number |
+| MIDI to | Sends your notes, the bass and the drums to a program on the same computer, such as GarageBand or Ableton |
+
+A loop remembers notes and not sound. That is why it can pull them to the beat, and why every layer keeps the instrument it was played on. If you play without a clear beat, the loop is as long as what you played and nothing is moved.
+
+MIDI needs Chrome, Edge or Firefox on a computer. On a Mac, first turn on the IAC Driver in Audio MIDI Setup. Where a browser has no MIDI the choice is not shown.
+
+## Play together
+
+Two devices can share the same strings. You see each other's hands, and both sides can play, move and pull every string.
+
+1. Press Together in Strings. A code appears.
+2. Scan it with the camera of the other device, open the link and press Join. That device now shows a code too.
+3. Hold that code in front of the camera of the first device, which reads it while your hands are being followed. Without a camera, copy the code and paste it.
+
+Notes, drums and loops sound on both sides, each with its own instrument. If the connection drops, the strings stay with you.
+
+Only points and notes go to the other device, never your camera picture. They go there directly and not through a server, so both devices have to be on the same Wi-Fi. A guest network often keeps devices apart, and then it does not work.
+
 ## Your own song
 
 Pick "Your song…" at the end of the Sound list and choose a file, or drop one on the page. It takes what your browser can play, such as mp3, m4a and wav, up to 20 minutes. Protected files from Apple Music do not work. The song stays on your device and is gone when you close the page.
@@ -187,9 +227,13 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
 | `fast.js`, `models/fast-hands.onnx`, `models/touch.onnx` | Fast hand tracking: one network follows the hands, the other sees whether the fingertips touch. Loads after the camera has started |
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
+| `band.js` | Chords, tempo, loops and the styles of the band, counted in beats. No page needed, so the tests cover it |
+| `music.js`, `midi.js` | The buttons of Music and Loop, and what they make sound; MIDI out. They load when you use them |
+| `together.js` | Playing on two devices: the pairing codes, the connection and what goes across. Everything that comes in is checked |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
+| `sticks.js`, `clay.js` | When a stick hits a drum; what clay does under your hands, and the file for a 3D printer. No page needed, so the tests cover them |
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
 | `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
@@ -207,7 +251,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
 | `scripts/make-scans.py`, `list-scans.py` | Make the small scans of midair-scans and the list of open datasets |
 | `scripts/make-clips.py` | Makes the clips of Time from the original videos |
-| `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
+| `scripts/make-sounds.py` | Makes the files in `sounds/` and `drums/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
 
@@ -268,7 +312,7 @@ The modes that are new in 5.0, on the same M4 with a 30 fps camera clip and hand
 
 Six picked scans opened in 0.3 to 0.7 seconds from the live site. One scan of 6 MB from OpenNeuro took 1.4 and 6.3 seconds on two tries, and "Surprise me" can take longer. Naming the parts of a head took 1.7 and 3.4 seconds. Rain looks again how far away everything is about 20 times per second.
 
-Time and the styles of hands, new in 5.1, were measured with scripted hands that keep opening and closing. All ten videos ran at 60 pictures per second at 1280 x 720, each with a style of its own. On a phone-sized page with the CPU slowed down four times, the four heaviest styles (exoskeleton, X-ray, neon and fire) ran at 60 too.
+Time and the styles of hands, new in 6.0, were measured with scripted hands that keep opening and closing. All ten videos ran at 60 pictures per second at 1280 x 720, each with a style of its own. On a phone-sized page with the CPU slowed down four times, the four heaviest styles (exoskeleton, X-ray, neon and fire) ran at 60 too. Drums and Pottery ran at 60 at 1280 x 720 with hand tracking on, also with the CPU slowed down four times.
 
 The printed racket in made pictures of a swing (`tests/markers.test.js`):
 
@@ -370,6 +414,9 @@ Add `?fps` to the address to see the numbers on your own device.
 - On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. The quicker tracker for one hand has not been tried on a phone yet. The scores for the iPhone above come from its recordings, followed on a Mac.
 - In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
 - A second hand can take a third of a second to be noticed.
+- Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
+- Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
+- Drums and Pottery were tested with scripted hands, a mouse and touch, not yet with real hands. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
