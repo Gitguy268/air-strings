@@ -3,7 +3,7 @@ AirModes.scans = async (kit) => {
   'use strict';
   const { createGL } = AirGL;
   const { centreOf, createHold, isPointing } = AirGestures;
-  const { dot, unit, apply, back, times, turn, isFlat, createKnife, snap, outline, DEGREE } = AirKnife;
+  const { VIEWS, dot, unit, apply, back, times, turn, isFlat, createKnife, snap, outline, DEGREE } = AirKnife;
   const SMALL_COPIES = 'https://gitguy268.github.io/midair-scans/scans/';
   const OPENNEURO = 'https://s3.amazonaws.com/openneuro.org/';
   const PHONE = matchMedia('(pointer: coarse)').matches;
@@ -18,7 +18,6 @@ AirModes.scans = async (kit) => {
     neon: ['Neon', '#12042e', '#6d1aa8', '#e0338f', '#ff9a4d', '#fff3a8'],
     grey: ['Grey', '#050607', '#3d4245', '#85898b', '#c6c8c8', '#ffffff'],
   };
-  const STRAIGHT = [[[0, 0, 1], 'from the top'], [[0, 1, 0], 'from the front'], [[1, 0, 0], 'from the side']];
   const LICENCES = { 'CC0-1.0': 'CC0', 'CC-BY-4.0': 'CC BY 4.0' };
   const picked = await (await fetch(`${kit.FILES}scans/picked.json`)).json();
 
@@ -148,10 +147,11 @@ AirModes.scans = async (kit) => {
   let job = null; // the worker that has the scan
   let scan = null; // { about, size, half, level, data, block, parts }
   let way = null; // three rows that turn the scan to how you see it
+  let view = 'free'; // or a name in VIEWS: the layers face you, and up and down goes through them
   let scale = 1;
+  let pan = [0, 0]; // how far the scan is from the middle of the screen, when it is large
   let cut = null; // { normal, offset } in the scan: what lies beyond is gone
   let colours = 'ocean';
-  let straight = 0;
   let arriving = null; // the cut that opens a new scan by itself
   let seenAs = ''; // what the last picture was made of
   let still = 0; // pictures since anything moved
@@ -163,17 +163,23 @@ AirModes.scans = async (kit) => {
   let here = false; // is this mode on the screen?
   let menu = null; // the picked scans in the strip
 
-  const HOME = times(turn([1, 0, 0], 24 * DEGREE), times(turn([0, 1, 0], -28 * DEGREE), [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]));
+  const HOME = times(turn([1, 0, 0], 24 * DEGREE), times(turn([0, 1, 0], -28 * DEGREE), VIEWS.front));
   function home() {
-    way = HOME;
+    way = VIEWS[view] ?? HOME;
     scale = 1;
-    cut = null;
-    straight = 0;
+    pan = [0, 0];
+    cut = view === 'free' ? null : openingOf();
   }
   home();
 
-  const middle = () => ({ x: kit.width / 2, y: (kit.top + kit.floor) / 2 });
-  const unitNow = () => 0.52 * Math.min(kit.width * 0.95, kit.floor - kit.top) * scale;
+  const middle = () => ({ x: kit.width / 2 + pan[0], y: (kit.top + kit.floor) / 2 + pan[1] });
+  function unitNow() {
+    const [w, h] = [kit.width * 0.95, kit.floor - kit.top];
+    if (view === 'free' || !scan) return 0.52 * Math.min(w, h) * scale;
+    // The layer fills the screen, and stays as large when it lies deeper.
+    const [x, y] = way.map((row) => row.reduce((sum, v, i) => sum + Math.abs(v) * scan.half[i], 0));
+    return Math.min(w / x, h * 0.94 / y) / 2 * scale * (1 - (cut?.offset ?? 0) / EYE);
+  }
   const toUnits = (p) => { const [m, u] = [middle(), unitNow()]; return [(p.x - m.x) / u, (m.y - p.y) / u]; };
   function toScreen(p) {
     const [x, y, z] = apply(way, p);
@@ -206,7 +212,7 @@ AirModes.scans = async (kit) => {
       home();
       // It opens by itself, so that you see at once what is inside.
       arriving = kit.calm.matches ? null : { from: performance.now() };
-      cut = openingOf(scan);
+      cut = openingOf();
       lit = 0;
       pointed = null;
       buttons();
@@ -223,7 +229,8 @@ AirModes.scans = async (kit) => {
   }
 
   // The cut that a new scan opens with: it looks down into the front of a head, or along a spine.
-  const openingOf = ({ about, half }) => about.cut ?? (half[0] < 0.6 * Math.max(...half) ? { normal: unit([-0.9, 0.42, 0.05]), offset: 0 } : { normal: unit([-0.14, 0.42, 0.9]), offset: 0.12 });
+  const openingOf = () => (view === 'free' ? openingIn(scan) : { normal: VIEWS[view][2], offset: 0 });
+  const openingIn = ({ about, half }) => about.cut ?? (half[0] < 0.6 * Math.max(...half) ? { normal: unit([-0.9, 0.42, 0.05]), offset: 0 } : { normal: unit([-0.14, 0.42, 0.9]), offset: 0.12 });
 
   const small = (one) => ({ ...one, url: `${SMALL_COPIES}${one.id}.nii.gz`, licence: LICENCES[one.licence] });
 
@@ -380,8 +387,10 @@ AirModes.scans = async (kit) => {
       return Math.hypot(p.x - a.x - u * ex, p.y - a.y - u * ey) < reach;
     });
   }
+  // How far the scan goes on both sides of its middle, along a line.
+  const reachAlong = (normal) => scan.half.reduce((sum, h, i) => sum + h * Math.abs(normal[i]), 0);
   function setCut(normal, offset, p) {
-    const reach = scan ? scan.half.reduce((sum, h, i) => sum + h * Math.abs(normal[i]), 0) : 1.8;
+    const reach = reachAlong(normal);
     cut = { normal, offset: Math.min(reach + 0.02, Math.max(-reach * 0.98, offset)) };
     arriving = null;
     // You hear how deep the cut is.
@@ -395,10 +404,10 @@ AirModes.scans = async (kit) => {
     way = [unit(way[0]), unit(way[1]), unit(way[2])];
   }
   function moveCut(dx, dy, p) {
-    // Along the way the cut faces on the screen; when it faces you, down is towards you.
+    // Along the way the cut faces on the screen; when it faces you, down goes deeper.
     const [x, y] = apply(way, cut.normal);
     const long = Math.hypot(x, y);
-    const by = long > 0.35 ? (dx * x - dy * y) / long / long : dy;
+    const by = long > 0.35 ? (dx * x - dy * y) / long / long : -dy;
     setCut(cut.normal, cut.offset + by / unitNow(), p);
   }
   function tilt(dx, dy) {
@@ -407,15 +416,27 @@ AirModes.scans = async (kit) => {
     const now = apply(times(turn([0, 1, 0], dx / 200), turn([1, 0, 0], dy / 200)), seen);
     setCut(unit(back(way, now)), cut.offset);
   }
-  const resize = (by) => { scale = Math.min(4, Math.max(0.5, scale * by)); };
+  // What is at p stays there while it grows.
+  function resize(by, p = middle()) {
+    const m = middle();
+    const was = scale;
+    scale = Math.min(4, Math.max(0.5, scale * by));
+    const k = scale / was;
+    move((p.x - m.x) * (1 - k), (p.y - m.y) * (1 - k));
+  }
+  function move(dx, dy) {
+    const most = Math.max(0, scale - 1) / 2;
+    pan = [pan[0] + dx, pan[1] + dy].map((v, i) => { const end = most * (i ? kit.floor - kit.top : kit.width); return Math.min(end, Math.max(-end, v)); });
+  }
 
   function pointer(type, p, e) {
+    if (!scan) return;
     const id = e.pointerId;
     if (type === 'down') {
       kit.understood();
       const reach = e.reach ?? (e.pointerType === 'mouse' ? 12 : 26);
       const at = e.aim ?? p;
-      holders.set(id, { p, what: e.shiftKey ? 'tilt' : cut && nearEdge(at, reach) ? 'cut' : 'turn' });
+      holders.set(id, { p, what: view !== 'free' ? 'cut' : e.shiftKey ? 'tilt' : cut && nearEdge(at, reach) ? 'cut' : 'turn' });
       return;
     }
     if (e.pointerType === 'mouse') hover = p;
@@ -426,8 +447,8 @@ AirModes.scans = async (kit) => {
     const other = [...holders].find(([key]) => key !== id)?.[1];
     if (other) {
       const [was, now] = [mine.p, p].map((q) => Math.hypot(q.x - other.p.x, q.y - other.p.y));
-      if (was > 20 && now > 20) resize(now / was);
-      rotate(dx / 2, dy / 2);
+      if (was > 20 && now > 20) resize(now / was, { x: (p.x + other.p.x) / 2, y: (p.y + other.p.y) / 2 });
+      (view === 'free' ? rotate : move)(dx / 2, dy / 2);
     } else if (mine.what === 'cut' && cut) moveCut(dx, dy, p);
     else if (mine.what === 'tilt') tilt(dx, dy);
     else rotate(dx, dy);
@@ -439,16 +460,19 @@ AirModes.scans = async (kit) => {
     e.preventDefault();
     kit.understood();
     const by = e.deltaY * (e.deltaMode ? 16 : 1);
-    if (e.ctrlKey || e.metaKey) return resize(Math.exp(-by * 0.006));
-    cut ??= { normal: [...STRAIGHT[straight][0]], offset: 1 };
+    if (e.ctrlKey || e.metaKey) return resize(Math.exp(-by * 0.006), { x: e.offsetX * kit.width / kit.stage.clientWidth, y: e.offsetY * kit.height / kit.stage.clientHeight });
+    cut ??= { normal: openingOf().normal, offset: 1 };
     setCut(cut.normal, cut.offset - Math.max(-120, Math.min(120, by)) * 0.0011);
   }
 
   function key(name) {
     if (!scan) return false;
+    const deeper = () => { cut ??= { normal: openingOf().normal, offset: 1 }; setCut(cut.normal, cut.offset - 0.03); };
+    const back_ = () => cut && setCut(cut.normal, cut.offset + 0.03);
     const steps = {
-      ArrowLeft: () => rotate(-30, 0), ArrowRight: () => rotate(30, 0), ArrowUp: () => rotate(0, -30), ArrowDown: () => rotate(0, 30),
-      '[': () => { cut ??= { normal: [0, 0, 1], offset: 1 }; setCut(cut.normal, cut.offset - 0.03); }, ']': () => cut && setCut(cut.normal, cut.offset + 0.03),
+      ...(view === 'free' ? { ArrowLeft: () => rotate(-30, 0), ArrowRight: () => rotate(30, 0), ArrowUp: () => rotate(0, -30), ArrowDown: () => rotate(0, 30) }
+        : { ArrowLeft: back_, ArrowRight: deeper, ArrowUp: back_, ArrowDown: deeper }),
+      '[': deeper, ']': back_,
       '+': () => resize(1.1), '=': () => resize(1.1), '-': () => resize(1 / 1.1),
     };
     steps[name]?.();
@@ -457,7 +481,7 @@ AirModes.scans = async (kit) => {
 
   // --- The knife -----------------------------------------------------------------------------------
 
-  let blade = null; // { id, knife }: the flat hand that cuts
+  let blade = null; // { id, knife, at }: the flat hand that cuts
   const flat = new Map(); // hand id → how long it has been flat
   function track(hands, t) {
     for (const id of flat.keys()) if (!hands.some((h) => h.id === id)) flat.delete(id);
@@ -471,7 +495,13 @@ AirModes.scans = async (kit) => {
       const sure = flat.get(hand.id)(!hand.pinched && !hand.held && close && isFlat(hand.world), t);
       if (blade?.id === hand.id && !sure) blade = null;
       if (!blade && sure === 1 && !holders.size) { blade = { id: hand.id, knife: createKnife() }; kit.understood(); }
-      if (blade?.id === hand.id) {
+      if (blade?.id === hand.id && view !== 'free') {
+        // Only up and down counts, and not while you drop your hand or take it away.
+        const c = centreOf(hand.steady);
+        const calmHand = Math.hypot(...hand.drift ?? [0, 0]) * 1000 < 6 * hand.palm;
+        if (blade.at && calmHand) moveCut(0, c.y - blade.at.y, c);
+        blade.at = c;
+      } else if (blade?.id === hand.id) {
         const { normal, offset } = blade.knife.follow({ points: hand.raw, world: hand.world }, at, t);
         setCut(snap(unit(back(way, normal))), offset, centreOf(hand.steady));
       } else if (scan.parts && isPointing(hand.steady)) pointed = hand.steady[8];
@@ -537,10 +567,12 @@ AirModes.scans = async (kit) => {
     if (!scan) return;
     if (arriving) {
       const u = Math.min(1, (now - arriving.from) / 1500);
-      const { normal, offset } = openingOf(scan);
+      const { normal, offset } = openingOf();
       cut = { normal, offset: offset + 1.1 * (1 - u) ** 3 };
       if (u === 1) arriving = null;
     }
+    slider.hidden = false;
+    slider.value = cut ? 50 - cut.offset / reachAlong(cut.normal) * 50 : 0;
     const over = blade ? null : pointed ?? (holders.size ? null : hover);
     lit = over ? partAt(over) : 0;
     const [m, u] = [middle(), unitNow()];
@@ -560,7 +592,7 @@ AirModes.scans = async (kit) => {
     const sharp = Math.min(kit.stage.width / kit.width, Math.sqrt((kit.slow ? 0.5 : 1) * PIXELS / (region.w * region.h)));
     paint(region, { width: Math.max(8, Math.round(region.w * sharp)), height: Math.max(8, Math.round(region.h * sharp)) });
     g.drawImage(gpu.canvas, region.x, region.y, region.w, region.h);
-    const edge = shape();
+    const edge = view === 'free' ? shape() : []; // it would only be a frame around the layer
     if (edge.length) {
       const held = blade || [...holders.values()].some((h) => h.what === 'cut') || (hover && nearEdge(hover, 12));
       g.beginPath();
@@ -595,8 +627,10 @@ AirModes.scans = async (kit) => {
 
   // --- Buttons -------------------------------------------------------------------------------------------
 
-  const hint = () => (kit.camera ? 'Hold your hand flat to cut. Pinch to turn, pinch with two hands to make it larger.'
-    : PHONE ? 'Drag to turn. Drag the edge of the cut to move it.' : 'Drag to turn, scroll to cut, hold Shift and drag to tilt the cut.');
+  const hint = () => (view !== 'free' ? (kit.camera ? 'Hold your hand flat and move it down to go deeper, up to go back. Pinch with two hands to make it larger.'
+    : PHONE ? 'Drag down to go deeper, up to go back. Two fingers make it larger.' : 'Scroll, or drag down to go deeper and up to go back.')
+    : kit.camera ? 'Hold your hand flat to cut. Pinch to turn, pinch with two hands to make it larger.'
+    : PHONE ? 'Drag to turn. Use the slider to cut.' : 'Drag to turn, scroll to cut, hold Shift and drag to tilt the cut.');
 
   let own = [];
   // The buttons that depend on the scan.
@@ -613,23 +647,42 @@ AirModes.scans = async (kit) => {
     add('Where it is from', () => window.open(scan.about.page, '_blank', 'noopener'));
   }
 
+  // How deep the cut is, for mouse, touch and keys: at the top the scan is whole.
+  const slider = element('input', { type: 'range', id: 'depth', max: 100, step: 0.5, ariaLabel: 'How deep the cut is', hidden: true,
+    onpointerdown: () => kit.remember(),
+    onkeydown(e) { // browsers do not agree on which way is up in a slider that stands
+      const to = { ArrowDown: '[', ArrowRight: '[', ArrowUp: ']', ArrowLeft: ']' }[e.key];
+      if (to && key(to)) e.preventDefault();
+    },
+    oninput() {
+      const { normal } = cut ?? openingOf();
+      setCut(normal, reachAlong(normal) * (1 - slider.value / 50));
+    } });
+  document.body.append(slider);
+
+  function look(id) {
+    if (id === view) return;
+    view = id;
+    home();
+    if (!scan) return;
+    arriving = null;
+    cut = openingOf();
+    kit.tell(hint(), true);
+  }
+  let views = null; // the list of views in the strip
+
   const drop = () => { holders.clear(); blade = null; flat.clear(); hover = null; };
   return {
     start() {
       here = true;
       drop();
+      views = kit.choice('View', 'scan view', { free: '3D', top: 'From the top', front: 'From the front', side: 'From the side' }, look);
       menu = kit.choice('Scan', 'scan', Object.fromEntries(picked.map((s) => [s.id, s.name])), (id) => {
         if (scan?.about.id !== id) open(small(picked.find((s) => s.id === id)));
       });
       kit.button('More scans…', openLibrary);
       kit.button('Surprise me', surprise);
       kit.choice('Colours', 'scan colours', Object.fromEntries(Object.entries(COLOURS).map(([id, [name]]) => [id, name])), (id) => { colours = id; });
-      kit.button('Straight cut', () => {
-        const [normal, name] = STRAIGHT[straight];
-        straight = (straight + 1) % 3;
-        setCut([...normal], 0);
-        kit.tell(`Cut ${name}.`, true);
-      });
       own = [];
       buttons();
       kit.stage.addEventListener('wheel', wheel, { passive: false });
@@ -637,16 +690,17 @@ AirModes.scans = async (kit) => {
     stop() {
       kit.stage.removeEventListener('wheel', wheel);
       library?.close();
+      slider.hidden = true;
       here = false;
       wanted++;
       drop();
     },
     hint: () => (scan ? hint() : ''),
-    save: () => ({ way, scale, cut }),
-    load(then) { ({ way, scale, cut } = then); arriving = null; },
+    save: () => ({ view, way, scale, pan, cut }),
+    load(then) { ({ view, way, scale, pan, cut } = then); views.value = view; arriving = null; },
     clear() { drop(); arriving = null; home(); },
-    targetAt: (p, reach) => (cut && nearEdge(p, reach) ? { line: shape(), closed: true } : null),
+    targetAt: (p, reach) => (view === 'free' && cut && nearEdge(p, reach) ? { line: shape(), closed: true } : null),
     keepsGoing: true, pointer, track, key, draw,
-    get state() { return { scan, way, scale, cut, blade, still, lit }; },
+    get state() { return { scan, view, way, scale, cut, blade, still, lit }; },
   };
 };

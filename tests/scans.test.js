@@ -172,6 +172,15 @@ test('the outline of a cut lies on the box and on the plane', () => {
   assert.deepEqual(knife.outline(normal, 5, half), []);
 });
 
+test('the straight views are turned, not mirrored, so left stays left', () => {
+  for (const [name, [x, y, z]] of Object.entries(knife.VIEWS)) {
+    const across = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+    assert.ok(across.every((v, i) => v === z[i]), name);
+  }
+  // Someone who faces you has their right hand on your left.
+  assert.deepEqual(knife.apply(knife.VIEWS.front, [1, 0, 0]), [-1, 0, 0]);
+});
+
 test('turning a view and turning it back gives the same', () => {
   const m = knife.times(knife.turn(knife.unit([1, 2, 3]), 0.7), knife.turn([0, 1, 0], -1.2));
   const v = [0.3, -0.5, 0.8];

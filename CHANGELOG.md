@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Scans is easier to look through. "View" turns a scan so that its layers face you, from the top, the front or the side, and moving up or down goes through them. It replaces "Straight cut".
+- A slider in Scans shows how deep the cut is and moves it.
+- Making a scan larger keeps the place under your mouse or between your fingers where it is.
 - Time, a new mode: the gap between thumb and index finger is the moment you see. Close them and the video runs back. Ten videos, all public domain or CC BY. Also with mouse, touch and arrow keys.
 - Hands, a choice under More: exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only the ring. They work in every mode except Table tennis.
 - Hand tracking: Fast is now the default. If you chose Normal before, it stays Normal. When Fast does not load or is too slow on your device, the page uses Normal by itself.
