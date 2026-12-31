@@ -20,6 +20,7 @@
 - Rain (#rain): rain, snow or sparks that land on you and your furniture, or the fire of DOOM that burns on them. Depth Anything V2 Small finds what is near.
 - Time (#time): the gap between thumb and index finger is the moment of a video, so a pinch runs time back. Ten public domain or CC BY videos.
 - Hand styles (More, Hands): exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only a ring.
+- Grills (More, Grills): titanium over your teeth when you show them, in every mode that shows the camera. MediaPipe Face Landmarker finds the lips, a shader the teeth.
 - Panes (#panes): panes in the air show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.
 - Vanish (#vanish): draw a window that shows the room without you.
 - Tree (#tree): bring seven parts to their place to build a 3D Christmas tree out of letters, then conduct Jingle Bells.

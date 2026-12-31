@@ -5,6 +5,7 @@
 - Fast hand tracking now looks at your fingertips to see whether they touch, instead of only measuring between two points. In four recordings of one person that leaves zero to one pinch a minute that nobody made. It was four to six.
 - A quick pinch on a string plucks it, also when you do not pull.
 - Fire, a new effect in Rain: the fire of DOOM burns on the floor and on you. Pinch and hold for a ball of fire, open your hand and it bursts.
+- Grills, a switch under More: show your teeth and they are titanium. It works in every mode that shows you, and loads only when you turn it on.
 - `speed.html` no longer runs out of memory halfway on an iPhone.
 
 ## 6.0.0 (2026-12-31)

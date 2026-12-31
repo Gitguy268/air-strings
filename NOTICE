@@ -14,11 +14,13 @@ The other modes began with these videos. Ideas only, nothing from them is in thi
 - Scans: https://www.instagram.com/reel/Dgi1c_zNg89/ by royrodenhaeuser
 - Rain: https://www.instagram.com/reel/DhPjac0ozDm/ by decayingsun
 - Time: https://www.instagram.com/reel/DaxgD2kIUt1/ by kopacreative.lv
+- Grills: the cover of the album BULLY by Ye, photo by Daido Moriyama. Nothing of the photo is used.
 
 Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
 - The selfie segmenter model by Google: Apache-2.0. Loaded by Vanish from storage.googleapis.com. Not included here.
+- The face landmarker model by Google: Apache-2.0. Loaded by Grills from storage.googleapis.com. Not included here.
 - ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net by Fast hand tracking and when you pick Rain or
   choose a song. Not included here.
 - The MRI scans of Scans: each one keeps the licence of its source, CC0 1.0 or CC BY 4.0. scans/picked.json and
