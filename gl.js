@@ -7,6 +7,7 @@
   const HEAD = `#version 300 es
     precision highp float;
     precision highp sampler2DArray;
+    precision highp sampler3D;
     uniform vec2 size, pixels;
     uniform vec4 box, fade;
     uniform sampler2D camera;
@@ -23,6 +24,7 @@
     const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
     if (!gl) throw new Error('This browser has no WebGL2');
     gl.bindVertexArray(gl.createVertexArray());
+    const floats = Boolean(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'));
 
     function shader(type, code) {
       const made = gl.createShader(type);
@@ -45,7 +47,7 @@
       let unit = 0;
       for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) {
         const { name, type } = gl.getActiveUniform(id, i);
-        const texture = type === gl.SAMPLER_2D || type === gl.SAMPLER_2D_ARRAY;
+        const texture = [gl.SAMPLER_2D, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_3D].includes(type);
         slots[name.replace('[0]', '')] = { at: gl.getUniformLocation(id, name), type, unit: texture ? unit++ : 0 };
       }
       return { id, slots };
@@ -56,9 +58,9 @@
         const slot = slots[name];
         if (!slot) continue;
         switch (slot.type) {
-          case gl.SAMPLER_2D: case gl.SAMPLER_2D_ARRAY:
+          case gl.SAMPLER_2D: case gl.SAMPLER_2D_ARRAY: case gl.SAMPLER_3D:
             gl.activeTexture(gl.TEXTURE0 + slot.unit);
-            gl.bindTexture(slot.type === gl.SAMPLER_2D ? gl.TEXTURE_2D : gl.TEXTURE_2D_ARRAY, value.id);
+            gl.bindTexture(value.kind, value.id);
             gl.uniform1i(slot.at, slot.unit);
             break;
           case gl.INT: case gl.BOOL: gl.uniform1i(slot.at, value); break;
@@ -70,13 +72,14 @@
       }
     }
 
-    function texture({ width = 0, height = 0, depth = 0, mips = false, near = false } = {}) {
+    // `float` keeps values above 1 and small differences, for light that builds up. Only where `floats` is true.
+    function texture({ width = 0, height = 0, depth = 0, mips = false, near = false, float = false } = {}) {
       const kind = depth ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
       const made = { id: gl.createTexture(), kind, width, height, mips, frame: null };
       gl.bindTexture(kind, made.id);
       const levels = mips && width ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1;
       if (depth) gl.texStorage3D(kind, 1, gl.RGBA8, width, height, depth);
-      else if (width) gl.texStorage2D(kind, levels, gl.RGBA8, width, height);
+      else if (width) gl.texStorage2D(kind, levels, float ? gl.RGBA16F : gl.RGBA8, width, height);
       gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, near ? gl.NEAREST : gl.LINEAR);
       gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : near ? gl.NEAREST : gl.LINEAR);
       for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(kind, side, gl.CLAMP_TO_EDGE);
@@ -95,6 +98,25 @@
       gl.bindTexture(gl.TEXTURE_2D, made.id);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, width, height, 0, gl.RED, gl.UNSIGNED_BYTE, data);
+    }
+
+    // A block of points with one or two bytes each, smooth in between unless `near`.
+    function block({ size: [w, h, d], data, near = false }) {
+      const made = { id: gl.createTexture(), kind: gl.TEXTURE_3D };
+      gl.bindTexture(gl.TEXTURE_3D, made.id);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      const two = data.length === 2 * w * h * d;
+      gl.texImage3D(gl.TEXTURE_3D, 0, two ? gl.RG8 : gl.R8, w, h, d, 0, two ? gl.RG : gl.RED, gl.UNSIGNED_BYTE, data);
+      for (const filter of [gl.TEXTURE_MAG_FILTER, gl.TEXTURE_MIN_FILTER]) gl.texParameteri(gl.TEXTURE_3D, filter, near ? gl.NEAREST : gl.LINEAR);
+      for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, side, gl.CLAMP_TO_EDGE);
+      return made;
+    }
+
+    // Lets go of a texture and what draws into it.
+    function drop(made) {
+      if (!made) return;
+      gl.deleteTexture(made.id);
+      for (const frame of Object.values(made.frames ?? {})) gl.deleteFramebuffer(frame);
     }
 
     function aim(target, layer = 0) {
@@ -148,7 +170,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
 
-    return { gl, canvas, program, texture, fill, fillBytes, run, read, wipe };
+    return { gl, canvas, floats, program, texture, block, drop, fill, fillBytes, run, read, wipe };
   }
 
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

@@ -807,7 +807,7 @@
 
   addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && mode !== 'start') { e.preventDefault(); return undo(); }
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+    if ((e.repeat && !extra?.keepsGoing) || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
     if (extra?.key && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
       wakeAudio();
       if (extra.key(e.key)) e.preventDefault();
@@ -1182,6 +1182,7 @@
   // Everything but Strings is in modes/<name>.js and loads when it is first picked. Each file adds a function to
   // AirModes that takes `kit` and returns { start, stop, draw(g, now, dt) } and what it needs of
   //   plain        it needs the tracker's own answers, also with fast tracking
+  //   keepsGoing   a key that you hold down counts again and again
   //   opaque       it paints the whole picture itself, ownHands: and the hands too
   //   person(mask) where the person is, for every camera picture; taken() runs when that picture is made
   //   track(hands, t, when the picture was made), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
@@ -1192,6 +1193,8 @@
     vanish: { files: ['gestures.js', 'gl.js', 'strokes.js', 'modes/vanish.js'], camera: true },
     tree: { files: ['gestures.js', 'modes/tree.js'] },
     pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
+    scans: { files: ['gestures.js', 'gl.js', 'nifti.js', 'knife.js', 'modes/scans.js'] },
+    rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'modes/rain.js'], camera: true },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';

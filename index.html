@@ -22,12 +22,16 @@
   <fieldset id="games">
     <legend>What to play</legend>
     <label><input type="radio" name="game" value="strings" checked><span>Strings</span></label>
+    <label><input type="radio" name="game" value="scans"><span>Scans</span></label>
+    <label><input type="radio" name="game" value="rain"><span>Rain</span></label>
     <label><input type="radio" name="game" value="panes"><span>Panes</span></label>
     <label><input type="radio" name="game" value="vanish"><span>Vanish</span></label>
     <label><input type="radio" name="game" value="tree"><span>Tree</span></label>
     <label><input type="radio" name="game" value="pong"><span>Table tennis</span></label>
   </fieldset>
   <p data-for="strings">Pinch and pull a string out of the air. Flick a fingertip through it to play. Longer strings sound lower.</p>
+  <p data-for="scans" hidden>Cut through real MRI scans with your flat hand: people, a penguin, a toucan and thousands more. Pinch to turn them.</p>
+  <p data-for="rain" hidden>It rains in your room. The drops land on you and bounce off, and you can catch them.</p>
   <p data-for="panes" hidden>Pinch and pull a pane open in the air. It shows you in heat, ink, glass or a second ago.</p>
   <p data-for="vanish" hidden>Pinch and draw a window. It shows the room without you, and its edges are strings you can play.</p>
   <p data-for="tree" hidden>Build a Christmas tree out of letters by bringing its parts to their place, then conduct Jingle Bells.</p>
@@ -63,6 +67,8 @@
   <label>Mode
     <select id="game">
       <option value="strings">Strings</option>
+      <option value="scans">Scans</option>
+      <option value="rain">Rain</option>
       <option value="panes">Panes</option>
       <option value="vanish">Vanish</option>
       <option value="tree">Tree</option>
