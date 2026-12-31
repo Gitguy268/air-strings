@@ -396,12 +396,12 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. The quicker tracker for one hand has not been tried on a phone yet. The scores for the iPhone above come from its recordings, followed on a Mac.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. A speed test on that phone with the quicker tracker for one hand, on 2026-12-31: 11 ms for each answer while it follows one hand, 23 ms when it searches the whole picture, and 6 ms for fast hand tracking. That was without the drawing and sound of a mode. The scores for the iPhone above come from its recordings, followed on a Mac.
 - In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
 - A second hand can take a third of a second to be noticed.
 - Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
 - Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
-- Drums and Pottery were tested with scripted hands, a mouse and touch, not yet with real hands. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
+- Drums and Pottery were tested with scripted hands, a mouse and touch. Pottery has not been tried with real hands yet. In a recording of one person who hit the air on 16 tones, Drums heard 15 of them and 3 hits too many. In a quick stroke the picture blurs and the hand is gone for a moment, so a hit can come late or not at all. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
