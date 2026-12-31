@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { engine } = require('../tracker.js');
+const { engine, orElse } = require('../tracker.js');
 const { hand, seeded } = require('./hand.js');
 
 globalThis.OffscreenCanvas ??= class {};
@@ -50,4 +50,19 @@ test('the same hand found twice counts once, two hands close together count twic
   const [touching] = await watch([{ hands: [at(300), at(470)] }]);
   assert.equal(twice.found, 1);
   assert.equal(touching.found, 2);
+});
+
+test('a graphics chip that never answers makes way for the processor, one that does stays', async () => {
+  let closed = 0;
+  let spares = 0;
+  const silent = { place: 'worker', detect: () => new Promise(() => {}), close() { closed++; } };
+  const good = (name) => ({ place: name, detect: async (picture) => ({ hands: [picture], delegate: name }), close() {} });
+  const tracker = orElse(silent, async () => { spares++; return good('CPU'); }, 20);
+  // Two at once, as when the camera goes off and on again meanwhile.
+  const [a, b] = await Promise.all([tracker.detect(1), tracker.detect(2)]);
+  assert.deepEqual([a.hands, b.hands, closed, spares], [[], [], 1, 1]);
+  assert.deepEqual(await tracker.detect(3), { hands: [3], delegate: 'CPU' });
+  const fine = orElse(good('GPU'), () => assert.fail('no spare needed'), 20);
+  assert.equal((await fine.detect(1)).delegate, 'GPU');
+  assert.equal((await fine.detect(2)).delegate, 'GPU');
 });

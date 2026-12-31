@@ -23,12 +23,13 @@
     { id: 'far', say: 'Lean back, hand far from the camera, and pinch', ...beat(6, 800, 800) },
     { id: 'aim', say: 'Pinch each dot', more: 'Go to the dot first, then pinch on the high tone', ...beat(8, 700, 1500, { at: spot, to: spot }) },
     { id: 'drag', say: 'Pinch the dot, move it to the ring, open', more: 'High tone: pinch. Low tone: open', ...beat(6, 1900, 1500, { at: spot, to: (i) => spot(i + 1) }) },
-    { id: 'rest', say: 'Hold both hands up, relaxed. Do not pinch', ms: 8000 },
-    { id: 'talk', say: 'Tell the camera about your day, using your hands', more: 'No pinching. Keep your hands in the picture', ms: 14000 },
-    { id: 'wave', say: 'Wave, scratch your head, move your hands in and out of the picture', more: 'No pinching', ms: 10000 },
+    { id: 'rest', say: 'Hold both hands up, relaxed. Do not pinch', ms: 15000 },
+    { id: 'talk', say: 'Tell the camera about your day, using your hands', more: 'No pinching. Keep your hands in the picture', ms: 40000 },
+    { id: 'wave', say: 'Wave, scratch your head, pick something up, move your hands in and out of the picture', more: 'No pinching', ms: 30000 },
     { id: 'flat', say: 'Hold one hand flat, like a knife. Tilt it and move it slowly', more: 'No pinching. Turn the palm to the camera, to the side and down', ms: 14000 },
     { id: 'reach', say: 'Move an open hand to each dot. Do not pinch', ms: 12000, cues: Array.from({ length: 8 }, (_, i) => ({ t: i * 1500, want: 'none', ...spot(i) })) },
-    { id: 'flick', say: 'Flick a finger through the line on each tone', ms: 10600, line: true, cues: Array.from({ length: 10 }, (_, i) => ({ t: 600 + i * 1000, want: 'flick' })) },
+    { id: 'flick', say: 'Flick a finger through the line on each tone', ms: 16600, line: [[0.5, 0.2], [0.5, 0.8]], cues: Array.from({ length: 16 }, (_, i) => ({ t: 600 + i * 1000, want: 'flick' })) },
+    { id: 'drum', say: 'Hit the line from above on each tone, as if it is a drum', more: 'Left and right hand in turn', ms: 12600, line: [[0.25, 0.62], [0.75, 0.62]], cues: Array.from({ length: 16 }, (_, i) => ({ t: 600 + i * 750, want: 'hit' })) },
     { id: 'swing', say: 'Swing your open hand like a table tennis racket on each tone', ms: 12600, cues: Array.from({ length: 8 }, (_, i) => ({ t: 600 + i * 1500, want: 'swing' })) },
   ];
   const READ_MS = 4500; // to read what comes next
@@ -156,7 +157,7 @@
     const t = performance.now() - part.from;
     const middle = { x: width / 2, y: height - 90 };
     if (t < 0) return dot(middle, 34, '#f2c94c', -t / READ_MS, false);
-    if (PARTS[index].line) { g.lineWidth = 5; g.strokeStyle = '#f2c94c'; g.beginPath(); g.moveTo(width / 2, height * 0.2); g.lineTo(width / 2, height * 0.8); g.stroke(); }
+    if (PARTS[index].line) { g.lineWidth = 5; g.strokeStyle = '#f2c94c'; g.beginPath(); for (const [x, y] of PARTS[index].line) g.lineTo(x * width, y * height); g.stroke(); }
     const { cues } = out;
     while (part.heard < cues.length && cues[part.heard].t <= t) tone({ open: 330, none: 440 }[cues[part.heard++].want] ?? 880);
     const now = cues[part.heard - 1];

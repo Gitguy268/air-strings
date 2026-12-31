@@ -175,6 +175,7 @@
         });
         return last;
       },
+      close() { worker.terminate(); URL.revokeObjectURL(url); },
     }), (error) => { worker.terminate(); throw error; });
   }
 
@@ -189,16 +190,39 @@
     };
   }
 
+  // Some graphics chips never answer and give no error either. If the first answer does not come, `spare()` takes over.
+  function orElse(first, spare, patience = 10000) {
+    let using = first;
+    let sure = false;
+    let change = null;
+    return {
+      get place() { return using.place; },
+      async detect(picture, person) {
+        if (sure) return using.detect(picture, person);
+        let timer;
+        const late = new Promise((done) => { timer = setTimeout(done, patience); });
+        const result = await Promise.race([using.detect(picture, person), late]).finally(() => clearTimeout(timer));
+        if (!result) {
+          console.warn('No answer from the graphics chip, so hand tracking runs on the processor.');
+          await (change ??= (first.close(), spare().then((made) => { using = made; })));
+        }
+        sure = true;
+        return result ?? { hands: [], wide: true, person: null, ms: patience, delegate: 'CPU' };
+      },
+    };
+  }
+
   // Resolves to { place, detect(ImageBitmap, wantPerson) }. One picture at a time. `only`, 'GPU' or 'CPU', is for speed.html.
   async function createTracker(only) {
     try {
-      return await inWorker(only);
+      const tracker = await inWorker(only);
+      return only ? tracker : orElse(tracker, () => inWorker('CPU'));
     } catch (error) {
       console.warn('Hand tracking runs on the page, not in a worker:', error.message);
       return onPage(only, error.message);
     }
   }
 
-  if (typeof module !== 'undefined') module.exports = { engine };
+  if (typeof module !== 'undefined') module.exports = { engine, orElse };
   else root.AirTracker = { createTracker };
 })(globalThis);

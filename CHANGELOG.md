@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- On a slow device the picture no longer goes blank for a moment when the page lowers its sharpness.
+- If the graphics chip never answers, hand tracking now goes on on the processor. It waited forever before.
+- `record.html` takes about six minutes: more time without pinching, more flicks, and a new part in which you hit a drum in the air.
+- `speed.html` shows what following one hand costs, apart from searching the whole picture.
 - Scans is easier to look through. "View" turns a scan so that its layers face you, from the top, the front or the side, and moving up or down goes through them. It replaces "Straight cut".
 - A slider in Scans shows how deep the cut is and moves it.
 - Making a scan larger keeps the place under your mouse or between your fingers where it is.
