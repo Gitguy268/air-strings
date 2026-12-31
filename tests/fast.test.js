@@ -67,6 +67,22 @@ test('a touch that was seen decides about the pinch, and the shape of the finger
   assert.ok(log[0][1] <= 22 * 33 && log[1][1] >= 30 * 33 && log[1][1] <= 34 * 33, JSON.stringify(log));
 });
 
+test('fingers that are wide apart let go though the touch is in doubt, and narrow ones hold on', () => {
+  const { createHands } = require('../pointer.js');
+  const scripted = require('./hand.js');
+  const lets = (gap) => {
+    const events = [];
+    const hands = createHands({ to: { down() {}, move() {}, up() {} }, emit: (e) => events.push(e.type) });
+    for (let i = 0; i < 50; i++) {
+      const open = i >= 30;
+      hands.track([{ side: 'Right', points: scripted.hand(scripted.seeded(3), { x: 400, y: 300, gap: open ? gap : 0.2, mid: true, noise: 0 }).points, touch: i < 20 ? 0 : open ? 0.55 : 0.97 }], i * 33);
+    }
+    return events.at(-1) === 'unpinch';
+  };
+  assert.equal(lets(1.1), true);
+  assert.equal(lets(0.5), false);
+});
+
 test('a late answer catches up with the newest picture', async () => {
   let runs = 0;
   const f = createFollower((...all) => { runs++; return say(0.05, 0.1)(...all); });

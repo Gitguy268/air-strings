@@ -11,8 +11,8 @@
   const UNSURE = 0.3;
   // With fast tracking a second network looks at the fingertips themselves. Above `on` in `count` pictures in a row it presses, and
   // so does `both` when the first network is SURE. Under `off` it lets go, or under `gone` while the first network still sees closed
-  // fingers. A flick starts from the last picture above `shut`.
-  const TOUCH = { on: 0.95, count: 2, both: 0.5, off: 0.4, gone: 0.1, shut: 0.8 };
+  // fingers. Fingers that are `wide` apart are open unless it is above `shut`: just after a flick it is often in doubt. A flick starts from the last picture above `shut`.
+  const TOUCH = { on: 0.95, count: 2, both: 0.25, off: 0.4, gone: 0.1, shut: 0.8, wide: 0.9 };
   const OPEN_MS = 70;
   const WIDE = 0.8;
   // Speeds are for a palm of 100, so a hand close to the camera behaves the same as one further away.
@@ -180,7 +180,7 @@
       const shape = run(describe(hand.past, fit));
       if (touch !== undefined) hand.firm = touch > TOUCH.on ? hand.firm + 1 : 0;
       const pressed = touch === undefined ? shape > SURE : hand.firm >= TOUCH.count || (shape > SURE && touch > TOUCH.both);
-      hand.open = (touch === undefined ? shape < UNSURE : touch < (shape > SURE ? TOUCH.gone : TOUCH.off)) ? hand.open ?? t : null;
+      hand.open = (touch === undefined ? shape < UNSURE : touch < (gap > TOUCH.wide ? TOUCH.shut : shape > SURE ? TOUCH.gone : TOUCH.off)) ? hand.open ?? t : null;
       if (hand.open === null) hand.frozen = null;
       // Letting go takes a second picture, and a moment unless the fingers are wide open: a wrong picture must not drop anything.
       const open = hand.open !== null && t > hand.open && (t - hand.open >= OPEN_MS || gap > WIDE);
