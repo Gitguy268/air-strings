@@ -83,7 +83,7 @@ The scans are for looking, not for diagnosis.
 
 ### Rain
 
-Rain, snow or sparks fall through your room and land on you and your furniture. Pinch and hold to gather them, open your hand to let them burst. The first time it downloads a network of 19 MB that sees how far away things are. In browsers that cannot run it, the drops land only on you. This mode needs a camera.
+Rain, snow or sparks fall through your room and land on you and your furniture. Fire is the one from the game DOOM (1993): it burns on the floor and along the upper edge of whatever the camera sees, you included. Pinch and hold to gather them, open your hand to let them burst. The first time it downloads a network of 19 MB that sees how far away things are. In browsers that cannot run it, the drops land only on you. This mode needs a camera.
 
 The snow in the picture above settles on a photo of a living room, with the real page and scripted hands.
 
@@ -237,7 +237,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
 | `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
-| `depth.js` | Sees how far away things are, for Rain |
+| `depth.js`, `fire.js` | Sees how far away things are; the fire of DOOM. Both for Rain |
 | `hands.js` | Draws the styles of hands |
 | `clips.js`, `clips/` | Turns the gap between your fingers into a moment; the videos of Time, their makers and licences |
 | `scans/` | The picked scans with their source and licence, and the list of open datasets |
@@ -265,7 +265,7 @@ With Fast hand tracking, a network of 226,365 numbers gets two small grey pictur
 
 The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
 
-A second network of 105,777 numbers decides whether thumb and index finger touch. It does not look at points but at the fingertips themselves: three small grey pictures around them, from now, 60 ms ago and 120 ms ago. The points that MediaPipe gives are often too far apart in a pinch, or too close in a loose hand, and the picture shows the difference. It learned from photos of [HaGRID](https://github.com/hukenovs/hagrid) (the OK sign touches, other signs do not), from moving hands in IPN Hand, and from two private videos of the maker. Only its own model file has another licence, CC BY-SA 4.0, because of HaGRID. Normal hand tracking does not use it.
+A second network of 105,777 numbers decides whether thumb and index finger touch. It does not look at points but at the fingertips themselves: three small grey pictures around them, from now, 60 ms ago and 120 ms ago. The points that MediaPipe gives are often too far apart in a pinch, or too close in a loose hand, and the picture shows the difference. It learned from photos of [HaGRID](https://github.com/hukenovs/hagrid) (the OK sign touches, other signs do not), from moving hands in IPN Hand, and from four private videos of the maker. Only its own model file has another licence, CC BY-SA 4.0, because of HaGRID. Normal hand tracking does not use it.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
@@ -364,27 +364,34 @@ Normal against Fast on two recordings with video of one person, made on 2026-12-
 
 After 4.0 one of these four recordings has one flick more that sounds. The other numbers are the same.
 
-The network that sees touch, on the same two videos. It learned from half of them, and its settings were chosen on all of them, so the first column of each pair is too good to trust. The second is the same network trained without this person, which is closer to what a stranger gets:
+The network that sees touch was tested on two newer recordings of the same person, also made on 2026-12-31. A first version met them once, after everything about it was fixed. It saw 61 of 62 pinches on the Mac and 60 of 62 on the iPhone, with no false ones, but only 12 of 16 flicks on the iPhone (14 on the Mac). After that two rules were changed and the network was trained again with these recordings, so they are no longer new to it. "Not trained on it" is therefore the column to trust most: two networks that never got that recording, though they did get others of this person, and the rules were chosen with it:
 
-| | Mac | Mac, stranger | iPhone | iPhone, stranger |
+| | Live before | Now | Not trained on it |
+| --- | --- | --- | --- |
+| Mac: pinches seen on a tone | 62 of 62 | 62 of 62 | 62 and 62 |
+| Mac: pinches that were not asked for, per minute | 6.3 | 0 | 0.5 and 1.0 |
+| Mac: drags dropped | 2 of 6 | 1 of 6 | 1 and 2 |
+| Mac: took the right spot | 11 of 12 | 11 of 12 | 11 and 11 of 12 |
+| Mac: flicks that sound | 11 of 16 | 14 of 16 | 15 and 15 |
+| iPhone: pinches seen on a tone | 62 of 62 | 61 of 62 | 61 and 62 |
+| iPhone: pinches that were not asked for, per minute | 5.3 | 0.5 | 0.5 and 0.5 |
+| iPhone: drags dropped | 1 of 6 | 1 of 6 | 1 and 1 |
+| iPhone: took the right spot | 12 of 12 | 11 of 11 | 11 of 11 and 12 of 12 |
+| iPhone: flicks that sound | 16 of 16 | 15 of 16 | 15 and 16 |
+
+Pinches that were not asked for are counted over 2.1 minutes of resting, talking, waving and other movements. What it misses are mostly hands seen from the side or in front of a face.
+
+A network that was trained without any video of this person comes closest to what a stranger gets. With the same rules, on all four recordings:
+
+| | Mac, older | iPhone, older | Mac, newer | iPhone, newer |
 | --- | --- | --- | --- | --- |
-| Pinches seen on a tone | 62 of 62 | 61 of 62 | 62 of 62 | 59 of 62 |
-| Pinches that were not asked for, per minute | 0 | 2.1 | 0 | 1.1 |
-| Drags dropped | 0 of 6 | 2 of 6 | 0 of 6 | 0 of 6 |
-| Took the right spot | 12 of 12 | 11 of 11 | 11 of 12 | 11 of 11 |
-| Flicks that sound | 4 of 10 | 4 of 10 | 9 of 10 | 9 of 10 |
+| Pinches seen on a tone | 61 of 62 | 60 of 62 | 61 of 62 | 61 of 62 |
+| Pinches that were not asked for, per minute | 2.1 | 1.1 | 1.0 | 1.0 |
+| Drags dropped | 2 of 6 | 0 of 6 | 1 of 6 | 1 of 6 |
+| Took the right spot | 11 of 11 | 11 of 11 | 9 of 11 | 11 of 11 |
+| Flicks that sound | 4 of 10 | 9 of 10 | 12 of 16 | 16 of 16 |
 
-Then the test on a new recording of the same person on the Mac, made after everything above was fixed, and used once. Pinches that were not asked for are counted over 2.1 minutes of resting, talking, waving and other movements:
-
-| | Live before | With touch |
-| --- | --- | --- |
-| Pinches seen on a tone | 62 of 62 | 61 of 62 |
-| Pinches that were not asked for, per minute | 6.3 | 0 |
-| Drags dropped | 2 of 6 | 2 of 6 |
-| Took the right spot | 11 of 12 | 10 of 11 |
-| Flicks that sound | 11 of 16 | 14 of 16 |
-
-There is no new recording on a phone yet, and none of somebody else.
+There is no recording of somebody else yet.
 
 How far the dots are from the fingertips, in widths of a palm, in a screen recording of 38 seconds of one person playing on an iPhone. It was played back on a Mac with the delay of the phone. The time for one hand on the phone is an estimate from the Mac, not a measurement, and the video is not published. "Quick" is faster than four palms per second:
 
@@ -421,12 +428,12 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. The quicker tracker for one hand has not been tried on a phone yet. The scores for the iPhone above come from its recordings, followed on a Mac.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. A speed test on that phone with the quicker tracker for one hand, on 2026-12-31: 11 ms for each answer while it follows one hand, 23 ms when it searches the whole picture, and 6 ms for fast hand tracking. That was without the drawing and sound of a mode. The scores for the iPhone above come from its recordings, followed on a Mac.
 - In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
 - A second hand can take a third of a second to be noticed.
 - Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
 - Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
-- Drums and Pottery were tested with scripted hands, a mouse and touch, not yet with real hands. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
+- Drums and Pottery were tested with scripted hands, a mouse and touch. Pottery has not been tried with real hands yet. In a recording of one person who hit the air on 16 tones, Drums heard 15 of them and 3 hits too many. In a quick stroke the picture blurs and the hand is gone for a moment, so a hit can come late or not at all. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
@@ -434,9 +441,9 @@ Add `?fps` to the address to see the numbers on your own device.
 - The flat hand in Scans was tested with scripted hands and on recorded hand points, not yet with a real hand in front of a scan. A hand seen exactly from the side is hard for MediaPipe, so the cut may tremble there. You can also pinch the edge of the cut, or pick a straight view, where only moving up and down counts.
 - Scans and Rain have not been tried on a real phone yet. Phones skip scans over 25 MB.
 - Time and the styles of hands were tested with scripted hands and recorded hand points, not yet with a real hand or on a real phone. A style is drawn flat over your hand, so it fits less well when you turn your hand sideways.
-- In Rain things close behind each other look like one thing, and drops follow a quick movement a little late.
+- In Rain things close behind each other look like one thing, and drops and flames follow a quick movement a little late.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
-- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute.
+- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute. The network that sees touch brings that to about one or fewer.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
 - Vanish needs a camera that stands still. After it moves, the room is learned again.
 - A pinch with your fingers pointing straight at the camera is hard to see. Hold your hand a little sideways.
