@@ -80,6 +80,8 @@ Third-party parts keep their own licences:
   fonts/OFL-anybody.txt.
 - Goudy Bookletter 1911 (fonts/goudy-bookletter-1911.woff2, fewer characters than the original) by Barry
   Schwartz: SIL Open Font License 1.1, see fonts/OFL-goudy-bookletter-1911.txt.
+- vendor/qr: QR Code Generator for JavaScript by Kazuhiko Arase, https://github.com/kazuhikoarase/qrcode-generator: MIT.
+- vendor/jsqr: jsQR by Cozmo, https://github.com/cozmo/jsQR: Apache-2.0. Loaded by Together where the browser cannot read codes itself.
 - The recordings in sounds/ and drums/ come from the Versilian Community Sample Library by Versilian Studios and
   contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
 

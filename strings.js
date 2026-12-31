@@ -204,6 +204,14 @@
       }
     }
 
+    // For playing together: is a hand or pointer on it, and the other side moved it. With `step` it keeps that note.
+    const holds = (s) => [...held.values()].some((h) => h.grip?.string === s);
+    function change(s, [a, b], step) {
+      Object.assign(s, { a, b });
+      if (step !== undefined) s.step = step;
+      tune(s);
+    }
+
     // What lights up under a pointer before it presses.
     function targetAt(p, reach) {
       const grip = grab(p, reach);
@@ -305,7 +313,7 @@
     }
 
     return {
-      strings, add, remove, path, targetAt, drag, down, move, up, glide, clear, save, load, harp, play, mine,
+      strings, add, remove, change, holds, path, targetAt, drag, down, move, up, glide, clear, save, load, harp, play, mine,
       track: hands.track, closed: hands.closed, setFit: hands.setFit, forgetHands: hands.forget,
       get hands() { return hands.list; },
       setScale(name) { scale = name; strings.forEach(tune); },

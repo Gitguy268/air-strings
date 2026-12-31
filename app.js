@@ -82,6 +82,8 @@
   let recordings = null; // Map of MIDI note → { buffer, from }, or null for the string the page makes itself
   const instruments = new Map(); // id → its recordings: a layer of a loop keeps its own sound
   let music = null; // chords, loop and band, once you use them: music.js
+  let together = null; // the other device, once you connect one: together.js
+  let hearing = false; // while the other device plays here, so that it does not go back
   let midi = null; // what you play also goes to another program: midi.js
 
   function wakeAudio() {
@@ -141,17 +143,7 @@
     if (!notes || !audio) return;
     tell(`Loading ${name.toLowerCase()}…`);
     try {
-      const loaded = instruments.get(id) ?? new Map(await Promise.all(notes.map(async (note) => {
-        const answer = await fetch(`${FILES}sounds/${id}/${note}.m4a`);
-        if (!answer.ok) throw new Error(`${answer.status} for ${id} ${note}`);
-        const buffer = await audio.ctx.decodeAudioData(await answer.arrayBuffer());
-        // Skip the encoder's silence and the finger touching the string. A bow also needs time to speak.
-        const data = buffer.getChannelData(0);
-        const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-        const first = data.findIndex((v) => Math.abs(v) > peak * (bowed ? 0.25 : 0.1));
-        return [note, { buffer, from: Math.max(0, first / buffer.sampleRate - 0.003) }];
-      })));
-      instruments.set(id, loaded);
+      const loaded = await loadInstrument(id);
       if ($('sound').value !== id) return;
       recordings = loaded;
       air.setBowed(Boolean(bowed));
@@ -162,6 +154,24 @@
       if ($('sound').value === id) tell(`${name} did not load, so you hear the air string. Check your connection and pick it again.`);
     }
   }
+
+  // The recordings of an instrument, which may be one that only the other device plays.
+  const loading = {};
+  const loadInstrument = (id) => (loading[id] ??= (async () => {
+    const { notes, bowed } = SOUNDS[id];
+    const loaded = new Map(await Promise.all(notes.map(async (note) => {
+        const answer = await fetch(`${FILES}sounds/${id}/${note}.m4a`);
+        if (!answer.ok) throw new Error(`${answer.status} for ${id} ${note}`);
+        const buffer = await audio.ctx.decodeAudioData(await answer.arrayBuffer());
+        // Skip the encoder's silence and the finger touching the string. A bow also needs time to speak.
+        const data = buffer.getChannelData(0);
+        const peak = data.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+        const first = data.findIndex((v) => Math.abs(v) > peak * (bowed ? 0.25 : 0.1));
+        return [note, { buffer, from: Math.max(0, first / buffer.sampleRate - 0.003) }];
+    })));
+    instruments.set(id, loaded);
+    return loaded;
+  })().catch((error) => { delete loading[id]; throw error; }));
 
   // Plucks of the air string, kept so that a repeated note costs nothing.
   const plucked = new Map();
@@ -220,6 +230,7 @@
     // Recordings are fuller than the page's own string, and fifteen at once must not distort.
     startVoice(string, what, (0.12 + 0.88 * force) * (instrument ? 0.65 : 1), along, audio.ctx.currentTime + delay, cutoff);
     midi?.on(0, string.note.midi, 0.12 + 0.88 * force, delay);
+    if (!hearing) together?.say('notes', string.main ?? string, string.note.midi, force, along, delay, id);
   }
 
   function sound(string, speed, along, delay, way = 1) {
@@ -239,6 +250,7 @@
 
   // The drums of the band, and later those of your own.
   const drums = {};
+  const DRUMS = ['kick', 'snare', 'rim', 'hat', 'open', 'high', 'low', 'crash', 'shaker'];
   const loadDrum = (name) => (drums[name] ??= fetch(`${FILES}drums/${name}.m4a`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`drums/${name}: ${r.status}`)))).then((data) => audio.ctx.decodeAudioData(data)).then((buffer) => (drums[name] = buffer)));
   function drum(name, force, delay = 0) {
     const buffer = drums[name];
@@ -247,6 +259,7 @@
     source.connect(new GainNode(audio.ctx, { gain: force * force * 0.9 })).connect(audio.songs);
     source.start(audio.ctx.currentTime + delay);
     midi?.drum(name, force, delay);
+    if (!hearing) together?.say('drums', name, force, delay);
   }
 
   const bassString = { a: { x: LONG_EDGE / 2, y: 0 }, b: { x: LONG_EDGE / 2, y: 0 }, bend: null };
@@ -254,13 +267,40 @@
     bassString.note = noteOf(note);
     startVoice(bassString, pluckedBuffer(bassString.note, 0.25, 0.4), force * 0.8, 0.4, audio.ctx.currentTime + delay, 900);
     midi?.on(1, note, force, delay, 0.5);
+    if (!hearing) together?.say('basses', note, force, delay);
   }
+
+  let openingTogether = null;
+  const openTogether = () => (openingTogether ??= script('together.js').then(() => {
+    const heard = (play) => (...all) => { if (audio?.ctx.state !== 'running') return; hearing = true; try { play(...all); } finally { hearing = false; } };
+    const fetched = (id) => { if (!Object.hasOwn(SOUNDS, id)) return; if (SOUNDS[id].notes) loadInstrument(id).catch((e) => console.error(e)); return true; };
+    const others = new Map(); // note → what rings when the string is not here (any more)
+    return together = AirTogether.create({
+      $, tell, script, FILES, video, air, notes: AirStrings.NOTES, noteAt, scale: () => $('scale').value,
+      size: () => ({ width, height: height - barHeight() }),
+      setScale(name) { $('scale').value = name; air.setScale(name); },
+      start() { wakeAudio(); if (game !== 'strings') pick('strings'); if (mode === 'start') { setMode('touch'); air.clear(); } },
+      onChange(on) { $('together').ariaPressed = String(on); $('together').textContent = on ? 'Stop together' : 'Together'; buttonsAt = -Infinity; },
+      play: {
+        note: heard((string, note, force, along, delay, sound_) => {
+          if (!fetched(sound_)) return;
+          if (!others.has(note)) others.set(note, { a: { x: LONG_EDGE / 2, y: 0 }, b: { x: LONG_EDGE / 2, y: 0 }, bend: null, note: noteOf(note) });
+          ring(string?.note.midi === note ? string : others.get(note), force, along, delay, sound_);
+          if (string) string.hit = { t: performance.now(), speed: 200 + 3800 * force, along };
+        }),
+        bow: heard((string, force, along, sound_) => { if (fetched(sound_) && instruments.has(sound_)) { bowString(string, force, along, instruments.get(sound_)); string.bow = { t: performance.now() }; } }),
+        still: heard((string) => { string.bow = null; endBow(string); }),
+        drum: heard((name, force, delay) => { if (!DRUMS.includes(name)) return; loadDrum(name); drum(name, force, delay); }),
+        bass: heard(bass),
+      },
+    });
+  }).catch((error) => { openingTogether = null; console.error(error); tell('Playing together did not load. Check your connection and try again.'); }));
 
   let openingMusic = null;
   const openMusic = () => (openingMusic ??= (async () => {
     wakeAudio();
     for (const file of ['band.js', 'music.js']) await script(file);
-    await Promise.all([...new Set(Object.values(AirBand.STYLES).flatMap((s) => [...Object.keys(s.drums), ...Object.keys(s.fill), 'crash']))].map(loadDrum));
+    await Promise.all(DRUMS.map(loadDrum));
     return music = AirMusic.create({
       $, tell, script, ring, drum, bass, audio: () => audio, scale: () => $('scale').value,
       light(note, force) {
@@ -272,14 +312,20 @@
     });
   })().catch((error) => { openingMusic = null; console.error(error); tell('The band did not load. Check your connection and try again.'); }));
 
+  const bowing = new Set(); // by you, and not by the other device
   function bow(string, speed, along) {
     if (!audio || audio.ctx.state !== 'running' || !recordings) return;
-    const now = audio.ctx.currentTime;
     const force = Math.min(1, speed / 1800) ** 0.5;
+    bowString(string, force, along, recordings);
+    bowing.add(string);
+    together?.say('bows', string, force, along, $('sound').value);
+  }
+  function bowString(string, force, along, instrument) {
+    const now = audio.ctx.currentTime;
     const all = strands(string);
     for (const s of all) {
       let voice = voices.get(s);
-      if (!voice) { voice = startVoice(s, recorded(s.note), 0, along, now, 12000); midi?.on(0, s.note.midi, 0.15 + 0.75 * force, 0, Infinity); }
+      if (!voice) { voice = startVoice(s, recorded(s.note, instrument), 0, along, now, 12000); midi?.on(0, s.note.midi, 0.15 + 0.75 * force, 0, Infinity); }
       voice.gain.gain.cancelScheduledValues(now);
       voice.gain.gain.setTargetAtTime((0.15 + 0.75 * force) / Math.sqrt(all.length), now, 0.07);
     }
@@ -293,6 +339,7 @@
     voice.gain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.22);
     voice.source.stop(audio.ctx.currentTime + 1.4);
     midi?.off(0, string.note.midi);
+    if (bowing.delete(string)) together?.say('still', string);
   }
 
   function hush(string, at = audio?.ctx.currentTime) {
@@ -321,7 +368,8 @@
     $('song-part').hidden = !on || !song || !own;
     // A song has its own beat, chords and band.
     if (on) music?.stop();
-    $('loop').hidden = $('music').hidden = on;
+    if (on) together?.end();
+    $('loop').hidden = $('together').hidden = $('music').hidden = on;
     $('band').hidden = on || $('music').ariaExpanded !== 'true';
     if (on) $('loop-stop').hidden = true;
     buttonsAt = -Infinity;
@@ -1079,10 +1127,10 @@
     };
     // Not while the hand flies past: you are playing then, and everything would flash.
     const calmHand = Math.hypot(...hand.drift ?? [0, 0]) * 1000 < 2.5 * hand.palm;
-    const button = hand.held || !calmHand ? null : buttonAt(hand.point, now);
+    const button = hand.held || hand.theirs || !calmHand ? null : buttonAt(hand.point, now);
     if (button) near.add(button);
     if (extra?.ownHands && !button) return;
-    const target = hand.held || button || hand.lost || !calmHand ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
+    const target = hand.held || hand.theirs || button || hand.lost || !calmHand ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
     if (target) drawTarget(target);
     const style = $('hands').value !== 'look' ? $('hands').value : look.hand === 'bones' ? 'lines' : extra ? 'ring' : 'dots';
     if (AirHands[style]) AirHands[style](g, hand, { now, closed: air.closed(hand), calm: calm.matches });
@@ -1202,6 +1250,7 @@
     for (const string of air.strings) drawString(string, now);
     practice.draw(g);
     for (const hand of air.hands) drawHand(hand, now);
+    if (together && !extra) for (const hand of together.hands) drawHand(hand, now);
     if (song && $('sound').value === 'song' && !extra) drawSong();
     markButtons();
     if (sparks.length) drawSparks(dt);
@@ -1415,6 +1464,7 @@
     if (mode === 'start') return;
     silence();
     music?.stop();
+    if (name !== 'strings') together?.end();
     air.clear();
     tell('');
     if (name !== 'strings') return enter();
@@ -1482,6 +1532,7 @@
   $('harp').onclick = () => { remember(); silence(); understood(); fillHarp(); };
   $('clear').onclick = () => { remember(); silence(); if (extra) extra.clear?.(); else air.clear(); };
   $('undo').onclick = undo;
+  $('together').onclick = async () => { if (together?.on) return together.end(); (await openTogether())?.open(); };
   $('music').onclick = async () => {
     const open = $('music').ariaExpanded !== 'true';
     $('music').ariaExpanded = String(open);
@@ -1556,8 +1607,10 @@
   $('game').onchange = () => { wakeAudio(); pick($('game').value); };
   for (const choice of document.querySelectorAll('#games input')) choice.onchange = () => pick(choice.value);
   const asked = location.hash.slice(1);
-  if (asked in GAMES) pick(asked);
-  addEventListener('hashchange', () => { const name = location.hash.slice(1) || 'strings'; if (name in GAMES) pick(name); });
+  // The link in the code that another device shows.
+  const invited = () => { if (location.hash.startsWith('#with=')) { const code = location.hash; history.replaceState(null, '', location.pathname + location.search); openTogether().then((t) => t?.asked(code)); return true; } };
+  if (!invited() && asked in GAMES) pick(asked);
+  addEventListener('hashchange', () => { if (invited()) return; const name = location.hash.slice(1) || 'strings'; if (name in GAMES) pick(name); });
 
   $('knob').onclick = () => {
     const list = $('sound');
