@@ -1328,7 +1328,7 @@
     tree: { files: ['gestures.js', 'modes/tree.js'] },
     pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
     scans: { files: ['gestures.js', 'gl.js', 'nifti.js', 'knife.js', 'modes/scans.js'] },
-    rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'modes/rain.js'], camera: true },
+    rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'fire.js', 'modes/rain.js'], camera: true },
     time: { files: ['clips.js', 'modes/time.js'] },
     drums: { files: ['sticks.js', 'modes/drums.js'] },
     pottery: { files: ['clay.js', 'modes/pottery.js'] },
