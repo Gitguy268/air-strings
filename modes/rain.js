@@ -28,9 +28,14 @@ AirModes.rain = (kit) => {
     precision highp sampler2D;
     uniform sampler2D depth;
     uniform vec4 box; // the camera picture, in heights
-    float nearness(vec2 p) {
+    float seen(vec2 p) {
       vec2 at = vec2(1. - (p.x - box.x) / box.z, (p.y - box.y) / box.w);
-      return at.y < 0. ? 0. : textureLod(depth, at, 0.).r;
+      return textureLod(depth, at, 0.).r; // above the picture it goes on as at its edge
+    }
+    // The upper edge of a thing sticks out a little, or a sofa close to a wall would catch almost nothing.
+    float nearness(vec2 p) {
+      float d = seen(p);
+      return d + .16 * smoothstep(.012, .05, d - seen(p - vec2(0, .035)));
     }`;
   const move = link(`${COMMON}
     layout(location = 0) in vec4 a;
@@ -265,7 +270,7 @@ AirModes.rain = (kit) => {
     let before = nearnessAt({ x, y: 0 });
     for (let y = step; y < kit.floor; y += step) {
       const now = nearnessAt({ x, y });
-      if (before < z && now >= z) return now - z < THICK && now - before > 0.02 ? { x, y, z } : null;
+      if (before < z && now >= z) return now - z < THICK && now - before > 0.015 ? { x, y, z } : null;
       before = now;
     }
     return null;

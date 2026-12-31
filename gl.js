@@ -1,4 +1,4 @@
-// A small layer over WebGL2 for effects on the camera picture. Every pass paints the whole target with one
+// A small layer over WebGL2 for effects on the camera picture and for scans. Every pass paints the whole target with one
 // fragment shader; `limit` keeps the work to a part of it.
 (function (root) {
   'use strict';

@@ -1,12 +1,12 @@
 <div align="center">
 
-# Air strings
+# Midair
 
-Pull strings out of the air with your hands and play them in front of your webcam. Or draw a window that makes you vanish, build a tree out of letters, or play table tennis.
+Pull strings out of the air and play them in front of your webcam. Cut through real MRI scans with a flat hand. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
-[Play](https://gitguy268.github.io/air-strings/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
+[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
-[![Test](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/air-strings/actions/workflows/test.yml)
+[![Test](https://github.com/Gitguy268/midair/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/midair/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 ![Hands pinch and pull three strings, flick through them and retune one](docs/demo.webp)
@@ -49,9 +49,31 @@ Harp fills the air with up to 15 tuned strings. Record saves a video with sound 
 
 Pick a mode on the start page or in the bar. Every mode uses the sound and scale you chose.
 
+### Scans
+
+![A flat hand cuts a head, the head of a toucan, and snow that settles on a sofa](docs/new.webp)
+
+MRI scans hang in the air, and you look inside. The list has 45 of them: heads, a brain scanned at 0.1 mm, spines, bellies, arteries, and animals from a hagfish to a hornbill. They are kept in [midair-scans](https://github.com/Gitguy268/midair-scans).
+
+| | Hands | Mouse | Touch | Keys |
+| --- | --- | --- | --- | --- |
+| Cut | Hold a hand flat. The cut follows your palm and stays when you take your hand away | Scroll. Shift and drag to tilt | Drag the edge of the cut | `[` and `]` |
+| Turn | Pinch and move | Drag | One finger | Arrows |
+| Size | Pinch with both hands | Cmd/Ctrl and scroll | Two fingers | `+` and `-` |
+
+"More scans" searches 1,191 datasets on [OpenNeuro](https://openneuro.org) that anyone may use, and "Surprise me" opens a scan from one of them. "Name the parts" works on some heads, not on phones: point at the brain to read what you see, colour the parts or take off the skull.
+
+The scans are for looking, not for diagnosis.
+
+### Rain
+
+Rain, snow or sparks fall through your room and land on you and your furniture. Pinch and hold to gather them, open your hand to let them burst. The first time it downloads a network of 19 MB that sees how far away things are. In browsers that cannot run it, the drops land only on you. This mode needs a camera.
+
+The snow in the picture above settles on a photo of a living room, with the real page and scripted hands.
+
 ![Panes, Vanish, Tree and Table tennis](docs/modes.webp)
 
-The pictures show the real page with scripted hands. A drawn figure stands in for a person.
+These pictures show the real page with scripted hands too. A drawn figure stands in for a person.
 
 ### Panes
 
@@ -155,7 +177,10 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
-| `gl.js` | The graphics layer for Panes and Vanish |
+| `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
+| `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
+| `depth.js` | Sees how far away things are, for Rain |
+| `scans/` | The picked scans with their source and licence, and the list of open datasets |
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
 | `record.html` | Records the points of your hands, and the video if you ask for it, to test all this on real movements |
@@ -163,6 +188,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
 | `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
+| `scripts/make-scans.py`, `list-scans.py` | Make the small scans of midair-scans and the list of open datasets |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
@@ -185,9 +211,13 @@ Every pluck of the air string is made on the spot with the [Karplus-Strong algor
 
 Vanish asks MediaPipe's selfie segmenter where you are and remembers the room everywhere else. The remembered room is matched to the brightness of the live picture, so a passing cloud does not show.
 
+Scans follows a ray through the scan for every point of the picture, on the graphics chip. While you move it has simple light. When you hold still, soft shadows and light from the room build up over about a second. The plane of the cut goes through the points of your palm, which MediaPipe also gives in three dimensions, and it clicks to a straight cut when you are close to one. The parts are named by [BrainChop](https://github.com/neuroneural/brainchop) in your browser.
+
+In Rain [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) says how near each part of the camera picture is. Every drop has a distance too, so it passes in front of things, behind them, or lands. Up to 65,000 drops on a computer and 16,000 on a phone move on the graphics chip.
+
 The table tennis physics, rival and marker sheet come from [3d-pong](https://github.com/AliAgabalayev/3d-pong) by Ali Agabalazade, ported from Godot. The markers are read with [js-aruco2](https://github.com/damianofalcioni/js-aruco2). When a swing smears them, `markers.js` looks for the same pattern smeared in the same direction.
 
-The video stays in your browser. Starting the camera downloads about 11 MB of tracking code and model from jsDelivr and Google. Vanish adds 250 KB, and Tree and Table tennis load three.js from jsDelivr.
+The video stays in your browser. Starting the camera downloads about 11 MB of tracking code and model from jsDelivr and Google. A picked scan is 0.7 to 6 MB, Rain adds 19 MB from Hugging Face and a runtime, Vanish adds 250 KB, and Tree and Table tennis load three.js from jsDelivr.
 
 ## Speed
 
@@ -206,6 +236,15 @@ The other modes, measured the same way in 4.0. Strings needs 0.5 ms, as 3.0 did 
 | Work per picture | 1.7 ms | 1.5 ms | 1.8 ms | 2.7 ms |
 
 The work is that of the processor. The graphics chip was the one of the M4, not of a phone.
+
+The modes that are new in 5.0, on the same M4 with a 30 fps camera clip and hand tracking on:
+
+| Pictures per second | Scans, while turning | Rain |
+| --- | --- | --- |
+| 1440 x 900 on a sharp screen | 60 | 60 |
+| Phone-sized page, CPU slowed down four times | 60 | 60 |
+
+Six picked scans opened in 0.3 to 0.7 seconds from the live site. One scan of 6 MB from OpenNeuro took 1.4 and 6.3 seconds on two tries, and "Surprise me" can take longer. Naming the parts of a head took 1.7 and 3.4 seconds. Rain looks again how far away everything is about 20 times per second.
 
 The printed racket in made pictures of a swing (`tests/markers.test.js`):
 
@@ -299,6 +338,9 @@ Add `?fps` to the address to see the numbers on your own device.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
+- The flat hand in Scans was tested with scripted hands and on recorded hand points, not yet with a real hand in front of a scan. A hand seen exactly from the side is hard for MediaPipe, so the cut may tremble there. You can also pinch the edge of the cut.
+- Scans and Rain have not been tried on a real phone yet. Phones skip scans over 25 MB.
+- In Rain things close behind each other look like one thing, and drops follow a quick movement a little late.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
 - The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
@@ -314,6 +356,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
-The idea and look come from [a video by yurii17k](https://www.instagram.com/reel/DhhuCjoB6ds/). This is an independent version with its own code. The other modes started from videos by [elivtley](https://www.instagram.com/reel/Dgumwtuposv/), [ciakk_kiim](https://www.instagram.com/reel/Db-CWglpfpr/), [lilian.chiuuu](https://www.instagram.com/reel/Df83WTfBx9T/) and AliAgabalayev ([Vanish](https://www.instagram.com/reel/DhN8UqqJAio/), [table tennis](https://www.instagram.com/reel/Dhdbz5Upw4C/)). Third-party licences are in [NOTICE](NOTICE).
+The idea and look come from [a video by yurii17k](https://www.instagram.com/reel/DhhuCjoB6ds/). This is an independent version with its own code. The other modes started from videos by [elivtley](https://www.instagram.com/reel/Dgumwtuposv/), [ciakk_kiim](https://www.instagram.com/reel/Db-CWglpfpr/), [lilian.chiuuu](https://www.instagram.com/reel/Df83WTfBx9T/), [royrodenhaeuser](https://www.instagram.com/reel/Dgi1c_zNg89/), [decayingsun](https://www.instagram.com/reel/DhPjac0ozDm/) and AliAgabalayev ([Vanish](https://www.instagram.com/reel/DhN8UqqJAio/), [table tennis](https://www.instagram.com/reel/Dhdbz5Upw4C/)). Third-party licences are in [NOTICE](NOTICE).
 
 [MIT](LICENSE) © Lucas Van De Weerd

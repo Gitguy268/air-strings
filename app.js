@@ -4,7 +4,7 @@
   const { reachOf, createFit, createStep } = AirPointer;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
-  const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
+  const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/midair/' : '';
   const BONES = [
     [0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17],
   ];
@@ -1368,7 +1368,7 @@
       recorder = null;
       $('record').textContent = 'Record';
       $('record').ariaPressed = 'false';
-      kit.save(new Blob(parts, { type }), `air-strings.${type.includes('mp4') ? 'mp4' : 'webm'}`);
+      kit.save(new Blob(parts, { type }), `midair.${type.includes('mp4') ? 'mp4' : 'webm'}`);
       tell('Saved to your downloads.');
       setTimeout(() => { if ($('status').textContent.startsWith('Saved')) tell(''); }, 4000);
     };
@@ -1409,6 +1409,7 @@
   $('sound').append(new Option('Your song…', 'song'));
 
   // Private windows and some file:// pages refuse storage; then choices last until the page closes.
+  // Still under the old name of this page, or everybody would lose their settings and their pinch.
   const keep = (key, value) => { try { localStorage.setItem(`air-strings ${key}`, value); } catch { /* not kept */ } };
   const kept = (key) => { try { return localStorage.getItem(`air-strings ${key}`); } catch { return null; } };
 

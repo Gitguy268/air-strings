@@ -159,7 +159,8 @@ AirModes.scans = async (kit) => {
   let lit = 0;
   let pointed = null; // { p, name }
   let step = null;
-  let wanted = 0;
+  let wanted = 0; // goes up with every scan you ask for and when you leave, so that late answers are dropped
+  let here = false; // is this mode on the screen?
   let menu = null; // the picked scans in the strip
 
   const HOME = times(turn([1, 0, 0], 24 * DEGREE), times(turn([0, 1, 0], -28 * DEGREE), [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]));
@@ -186,18 +187,18 @@ AirModes.scans = async (kit) => {
   // about: { name, url, credit, licence, page, head }
   async function open(about) {
     const mine = ++wanted;
-    job?.close();
     let began = false;
     const now = AirScan.open(about.url, {
       long: LONG,
-      onProgress: (share) => { if (mine === wanted) kit.tell(`${began ? 'Finding the parts' : `Opening ${about.name}`}… ${Math.round(share * 100)}%`); },
+      onProgress: (share) => { if (began ? naming && job === now : mine === wanted) kit.tell(`${began ? 'Finding the parts' : `Opening ${about.name}`}… ${Math.round(share * 100)}%`); },
     });
-    job = now;
     kit.tell(`Opening ${about.name}…`);
     try {
       const { size, step: mm, level, data } = await now.ready;
-      if (mine !== wanted) return true;
+      if (mine !== wanted) { now.close(); return true; }
       began = true;
+      job?.close(); // only now, so that the scan on the screen keeps working when this one fails
+      job = now;
       const sides = size.map((n, i) => n * mm[i]);
       gpu.drop(scan?.block);
       if (scan?.parts) gpu.drop(scan.parts.block);
@@ -249,7 +250,7 @@ AirModes.scans = async (kit) => {
 
   async function surprise() {
     kit.tell('Looking for a scan…');
-    const mine = ++wanted;
+    let mine = ++wanted;
     try {
       const all = await allDatasets();
       for (let tries = 0; tries < 12 && mine === wanted; tries++) {
@@ -259,6 +260,7 @@ AirModes.scans = async (kit) => {
         const found = (await scansOf(who[Math.floor(Math.random() * who.length)])).filter(({ mb }) => mb > 1 && mb < 13); // or you wait too long
         if (!found.length || mine !== wanted) continue;
         if (await open(online(set, found[Math.floor(Math.random() * found.length)]))) return;
+        mine = wanted; // that one did not open, on to the next
       }
       if (mine === wanted) kit.tell('No scan found this time. Try again.', true);
     } catch (error) {
@@ -324,6 +326,7 @@ AirModes.scans = async (kit) => {
       fill();
     }
     library.showModal();
+    if (!PHONE) library.querySelector('input').focus(); // on a phone that would open the keyboard
   }
 
   // --- Names of parts ------------------------------------------------------------------------
@@ -333,14 +336,14 @@ AirModes.scans = async (kit) => {
   async function nameParts() {
     if (naming || !scan) return;
     const mine = wanted;
-    const here = scan;
+    const about = scan;
     naming = true;
     buttons();
     kit.tell('Finding the parts…');
     try {
       const { labels, names, colours: tints } = await job.parts();
       if (mine !== wanted) return;
-      here.parts = { labels, names: names.map(tidy), tints: tints.flat().map((v) => v / 255), block: gpu.block({ size: here.size, data: labels, near: true }), coloured: true, bare: false };
+      about.parts = { labels, names: names.map(tidy), tints: tints.flat().map((v) => v / 255), block: gpu.block({ size: about.size, data: labels, near: true }), coloured: true, bare: false };
       kit.tell(kit.camera ? 'Point at the cut with your index finger to read what it is.' : 'Point at the cut to read what it is.', true);
     } catch (error) {
       if (mine !== wanted) return;
@@ -352,13 +355,13 @@ AirModes.scans = async (kit) => {
     }
   }
   async function bare(yes) {
-    const here = scan;
+    const about = scan;
     const data = await job.bare(yes);
-    if (here !== scan) return;
-    gpu.drop(here.block);
-    here.block = gpu.block({ size: here.size, data });
-    here.data = data;
-    here.parts.bare = yes;
+    if (about !== scan) return;
+    gpu.drop(about.block);
+    about.block = gpu.block({ size: about.size, data });
+    about.data = data;
+    about.parts.bare = yes;
     buttons();
   }
 
@@ -600,7 +603,7 @@ AirModes.scans = async (kit) => {
   function buttons() {
     own.forEach((b) => b.remove());
     own = [];
-    if (!scan) return;
+    if (!scan || !here) return;
     const add = (text, use, pressed) => own.push(kit.button(text, use, pressed === undefined ? {} : { ariaPressed: String(pressed) }));
     if (!PHONE && scan.about.head && !scan.parts) { add(naming ? 'Finding…' : 'Name the parts', nameParts); own.at(-1).disabled = naming; }
     if (scan.parts) {
@@ -613,6 +616,7 @@ AirModes.scans = async (kit) => {
   const drop = () => { holders.clear(); blade = null; flat.clear(); hover = null; };
   return {
     start() {
+      here = true;
       drop();
       menu = kit.choice('Scan', 'scan', Object.fromEntries(picked.map((s) => [s.id, s.name])), (id) => {
         if (scan?.about.id !== id) open(small(picked.find((s) => s.id === id)));
@@ -633,7 +637,8 @@ AirModes.scans = async (kit) => {
     stop() {
       kit.stage.removeEventListener('wheel', wheel);
       library?.close();
-      if (!scan) { wanted++; job?.close(); }
+      here = false;
+      wanted++;
       drop();
     },
     hint: () => (scan ? hint() : ''),

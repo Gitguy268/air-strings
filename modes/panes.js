@@ -548,7 +548,7 @@ AirModes.panes = (kit) => {
     pen.fillStyle = '#fbfaf5';
     pen.fillRect(0, 0, sheet.width, sheet.height);
     photos.forEach((p, i) => pen.drawImage(p.picture, gap + i % columns * (w + gap), gap + Math.floor(i / columns) * (h + gap), w, h));
-    sheet.toBlob((blob) => { kit.save(blob, 'air-strings-photos.png'); kit.tell('Saved to your downloads.', true); });
+    sheet.toBlob((blob) => { kit.save(blob, 'midair-photos.png'); kit.tell('Saved to your downloads.', true); });
   }
 
   return {

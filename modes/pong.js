@@ -131,8 +131,8 @@ AirModes.pong = async (kit) => {
     g.font = '700 66px Anybody, system-ui, sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('air strings', w * 0.25, h * 0.52);
-    g.fillText('air strings', w * 0.75, h * 0.52);
+    g.fillText('midair', w * 0.25, h * 0.52);
+    g.fillText('midair', w * 0.75, h * 0.52);
   });
   const boards = paint('#fff', 0.7, { map: board.map });
   const walls = new THREE.Group();

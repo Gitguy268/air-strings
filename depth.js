@@ -21,7 +21,8 @@
         const span = Math.max(high - low, 1e-3);
         const out = new Uint8Array(depth.length);
         for (let i = 0; i < out.length; i++) {
-          const now = Math.min(255, Math.max(0, (depth[i] - low) / span * 255));
+          // The root pulls far things apart, or one wall close by would press the rest of the room flat.
+          const now = Math.sqrt(Math.min(1, Math.max(0, (depth[i] - low) / span))) * 255;
           // Small changes are flicker and get smoothed; a large one is something that moved.
           const by = k === 1 ? now : now - last[i];
           out[i] = k === 1 ? now : last[i] + by * Math.min(1, 0.3 + Math.abs(by) / 40);

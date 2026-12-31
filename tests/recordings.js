@@ -6,7 +6,7 @@ const { createFit, palmOf } = require('../pointer.js');
 
 const folder = process.env.RECORDINGS ?? path.join(__dirname, '../recordings');
 // Not flick: people pluck by closing thumb and finger on the string, so that part is judged by what the string does.
-const QUIET = ['rest', 'talk', 'wave', 'reach', 'swing'];
+const QUIET = ['rest', 'talk', 'wave', 'flat', 'reach', 'swing'];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // The first recorder saved every camera picture two or three times, each one a little later. Only the first counts.

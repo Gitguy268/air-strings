@@ -1,6 +1,6 @@
-# Air strings
+# Midair
 
-> A browser instrument. Pinch and pull in front of the webcam to make a string in the air, then flick a fingertip through it to play. Four more modes: Panes, Vanish, Tree and Table tennis. Plain HTML and JavaScript, no build step. MIT licence.
+> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Six more modes: Scans, Rain, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
 - Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
@@ -12,11 +12,13 @@
 - Your own song: song.js finds the beats of an audio file on the device (models/beats.onnx, Beat This!, MIT). A flick plays the next beat, or each string its own.
 - Picture in step with your hands (option): shows the camera picture that belongs to the tracked hands.
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
+- Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.
+- Rain (#rain): rain, snow or sparks that land on you and your furniture. Depth Anything V2 Small finds what is near.
 - Panes (#panes): panes in the air show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.
 - Vanish (#vanish): draw a window that shows the room without you.
 - Tree (#tree): bring seven parts to their place to build a 3D Christmas tree out of letters, then conduct Jingle Bells.
 - Table tennis (#pong): hand, printed marker or mouse as racket, against a rival with real ball physics.
 
 ## Links
-- [Play](https://gitguy268.github.io/air-strings/)
-- [Source](https://github.com/Gitguy268/air-strings)
+- [Play](https://gitguy268.github.io/midair/)
+- [Source](https://github.com/Gitguy268/midair)
