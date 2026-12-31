@@ -1003,8 +1003,10 @@
     if (extra?.ownHands && !button) return;
     const target = hand.held || button || hand.lost || !calmHand ? null : (extra ?? air).targetAt?.(hand.point, reachOf(hand.palm));
     if (target) drawTarget(target);
-    if (look.hand === 'bones') drawBones(hand);
-    else if (!extra) {
+    const style = $('hands').value !== 'look' ? $('hands').value : look.hand === 'bones' ? 'lines' : extra ? 'ring' : 'dots';
+    if (AirHands[style]) AirHands[style](g, hand, { now, closed: air.closed(hand), calm: calm.matches });
+    else if (style === 'lines') drawBones(hand);
+    else if (style === 'dots') {
       for (const tip of hand.pinched ? TIPS.slice(2) : TIPS) {
         circle(hand.points[tip], 5);
         g.globalAlpha = 0.7;
@@ -1195,6 +1197,7 @@
     pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
     scans: { files: ['gestures.js', 'gl.js', 'nifti.js', 'knife.js', 'modes/scans.js'] },
     rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'modes/rain.js'], camera: true },
+    time: { files: ['clips.js', 'modes/time.js'] },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
@@ -1450,6 +1453,8 @@
   $('song-part').onclick = () => song.plan.movePart(Math.max(4, 4 * Math.ceil(air.strings.length / 4)));
   addEventListener('dragover', (e) => e.preventDefault());
   addEventListener('drop', (e) => { e.preventDefault(); const [file] = e.dataTransfer.files; if (file) openSong(file); });
+  if ([...$('hands').options].some((o) => o.value === kept('hands'))) $('hands').value = kept('hands');
+  $('hands').onchange = () => keep('hands', $('hands').value);
   $('tracking').value = kept('tracking') === 'fast' ? 'fast' : 'normal';
   $('tracking').onchange = () => { keep('tracking', $('tracking').value); useTracking(); };
   $('shortcuts').checked = kept('shortcuts') === 'on';

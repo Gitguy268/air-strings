@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Time, a new mode: the gap between thumb and index finger is the moment you see. Close them and the video runs back. Ten videos, all public domain or CC BY. Also with mouse, touch and arrow keys.
+- Hands, a choice under More: exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only the ring. They work in every mode except Table tennis.
+
 ## 5.0.0 (2026-12-31)
 
 - New name: Air strings is now Midair. Your settings and learned pinch stay.

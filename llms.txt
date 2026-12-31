@@ -1,6 +1,6 @@
 # Midair
 
-> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Six more modes: Scans, Rain, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
+> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Seven more modes: Scans, Rain, Time, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
 - Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
@@ -14,6 +14,8 @@
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
 - Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.
 - Rain (#rain): rain, snow or sparks that land on you and your furniture. Depth Anything V2 Small finds what is near.
+- Time (#time): the gap between thumb and index finger is the moment of a video, so a pinch runs time back. Ten public domain or CC BY videos.
+- Hand styles (More, Hands): exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only a ring.
 - Panes (#panes): panes in the air show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.
 - Vanish (#vanish): draw a window that shows the room without you.
 - Tree (#tree): bring seven parts to their place to build a 3D Christmas tree out of letters, then conduct Jingle Bells.

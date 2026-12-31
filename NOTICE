@@ -13,6 +13,7 @@ The other modes began with these videos. Ideas only, nothing from them is in thi
   which has no licence, so no code was used.
 - Scans: https://www.instagram.com/reel/Dgi1c_zNg89/ by royrodenhaeuser
 - Rain: https://www.instagram.com/reel/DhPjac0ozDm/ by decayingsun
+- Time: https://www.instagram.com/reel/DaxgD2kIUt1/ by kopacreative.lv
 
 Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
@@ -25,6 +26,30 @@ Third-party parts keep their own licences:
   turned upright: AMOS by Yuanfeng Ji and others, https://zenodo.org/records/7155725, and SPIDER by Jasper van der Graaf
   and others, https://zenodo.org/records/10159290. "More scans" opens datasets marked CC0 or PDDL from
   https://openneuro.org, straight from there. Not included here.
+- The clips of Time, in clips/. Each one keeps the licence of its source and is not under the MIT licence. They were cut,
+  shrunk and turned into 120 single pictures by scripts/make-clips.py. The strawberries were shown backwards and now go
+  forwards, the tower got more contrast, and the wait between the shot and the flash of the cannon was left out. No maker
+  or agency endorses this project.
+  - A cactus that blooms for one night: Grant Nielsen, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+    https://commons.wikimedia.org/wiki/File:Epiphyllum_Time-lapse_-_10.30.10.webm
+  - Mushrooms in one week: NatureCam Naturfilme, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+    https://commons.wikimedia.org/wiki/File:Kr%C3%A4uterseitling_Zeitraffer_-_King_Oyster_Mushroom_timelapse.webm
+  - Artemis I leaves for the Moon: NASA, public domain
+    https://images.nasa.gov/details/KSC-20221116--MH-FMX-01-0001-Artemis_1_slowmo_liftoff-3314595
+  - The atomic cannon, 1953: US Air Force and Department of Energy, public domain
+    https://archive.org/details/gov.doe.0800015
+  - A tower falls in Frankfurt: Winrich Tränkner, CC BY 2.0, https://creativecommons.org/licenses/by/2.0/
+    https://commons.wikimedia.org/wiki/File:AfE-Tower_Blasting_Close-Up_in_240-fps_Slow-Motion.webm
+  - A cicada leaves its old skin: G. Edward Johnson, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+    https://commons.wikimedia.org/wiki/File:Cicada_Final_Molt_Brood_X_timelapse_9_2021-05-20.webm
+  - Strawberries that nobody ate: Mark Rigler, CC BY 2.0, https://creativecommons.org/licenses/by/2.0/
+    https://commons.wikimedia.org/wiki/File:Strawberries_time-lapse.ogv
+  - The Sun throws out plasma: NASA Goddard and SDO, public domain
+    https://images.nasa.gov/details/GSFC_20150501_SDO_m11864_Phoenix
+  - An amaryllis opens: Amada44, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+    https://commons.wikimedia.org/wiki/File:Time-lapse_video_of_a_Hippeastrum_cultivar.ogv
+  - A day of thunderstorms, from space: CSU/CIRA and NOAA, public domain
+    https://commons.wikimedia.org/wiki/File:Active_Thunderstorms_Across_the_Central_U_S_for_Over_Twenty-Four_Hours_(CIRA_2026-05-19_-_nolabels).webm
 - BrainChop (@brainchop/core 1.2.3) and its model mindmap-fast: MIT. Loaded from cdn.jsdelivr.net when you press "Name
   the parts". Not included here.
 - Depth Anything V2 Small by Lihe Yang and others, converted to ONNX by onnx-community: Apache-2.0. Loaded by Rain from
