@@ -65,7 +65,7 @@
       const deep = Math.max(v, FLOOR / height);
       if (deep < floor) floor += (deep - floor) * share;
       for (let i = 0; i < ROWS; i++) {
-        const give = near(i, v, wide) * share;
+        const give = (i / (ROWS - 1) > v ? 1 : near(i, v, wide)) * share; // above your hand there is your arm
         if (inner[i] < r) inner[i] += (Math.min(r, WIDE - WALL) - inner[i]) * give;
         outer[i] = Math.max(outer[i], inner[i] + WALL);
       }
@@ -127,7 +127,7 @@
       const r = Math.abs(x);
       const v = clamp(y / clay.height, 0, 1);
       const edge = clay.radius(v);
-      if (where === 'in' && y > clay.height + 0.05) where = null;
+      if (where === 'in' && (y > clay.height + 0.05 || r > edge + 0.35)) where = null;
       if (where === 'out' && (x * side > edge + 0.3 || y < -0.25 || y > clay.height + 0.2)) where = null;
       if (!where) {
         if (y > clay.height) above = r < edge;
@@ -140,7 +140,7 @@
         }
         beside = !where && r > edge && y <= clay.height;
       }
-      return where && { where, v, r: where === 'in' ? Math.max(0.1, r) : Math.max(0, x * side + grab) };
+      return where && { where, v, r: where === 'in' ? Math.max(0.2, r) : Math.max(0, x * side + grab) };
     };
   }
 

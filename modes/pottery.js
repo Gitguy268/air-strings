@@ -26,6 +26,7 @@ AirModes.pottery = async (kit) => {
   let done = 0; // how much you have shaped, for the hint
   const touching = new Map(); // hand or pointer → { touch, last: { x, y }, seen, painting }
   let held = null; // the mouse or finger on the clay
+  const painting = new Set(); // the hands that pinch, and not on a button
 
   // --- The scene ------------------------------------------------------------------------------------
 
@@ -226,7 +227,7 @@ AirModes.pottery = async (kit) => {
   function paintAt(at) {
     const v = at.y / clay.height;
     if (v < -0.05 || v > 1.05) return;
-    if (Math.abs(at.x) > clay.radius(Math.min(1, Math.max(0, v))) + 0.45) return;
+    if (Math.abs(at.x) > clay.radius(Math.min(1, Math.max(0, v))) + 0.7) return;
     clay.paint(v, 0.055, glaze);
     changed = true;
   }
@@ -234,12 +235,12 @@ AirModes.pottery = async (kit) => {
   function work(now, dt) {
     const here = new Set(held ? ['mouse'] : []);
     for (const hand of kit.air.hands) {
-      if (hand.lost || hand.held) continue;
+      if (hand.lost || (hand.held && !painting.has(hand.id))) continue;
       here.add(hand.id);
       if (hand.pinched || kit.air.closed(hand) > 0.6) {
         // Fingers that are closing want to paint, and must not dent the clay on their way.
         touching.delete(hand.id);
-        if (hand.pinched) paintAt(toClay(hand.point));
+        if (painting.has(hand.id)) paintAt(toClay(hand.point));
         continue;
       }
       const { side, tip } = contact(hand);
@@ -293,7 +294,11 @@ AirModes.pottery = async (kit) => {
   // --- Mouse, touch and keys --------------------------------------------------------------------------------
 
   function pointer(type, p, e) {
-    if (e.hand) { if (type === 'down') kit.remember(); return false; }
+    if (e.hand) {
+      if (type === 'down') { kit.remember(); painting.add(e.hand.id); }
+      if (type === 'up') painting.delete(e.hand.id);
+      return false;
+    }
     if (type === 'down') {
       if (held) return;
       held = { id: e.pointerId, p };
@@ -316,7 +321,7 @@ AirModes.pottery = async (kit) => {
       kit.button('Save for 3D printing', () => { kit.save(new Blob([stl(clay.outline())], { type: 'model/stl' }), 'midair-pot.stl'); kit.tell(`Saved a pot of ${Math.round(clay.height * 6)} cm. Print it standing, without support where the sides are not too flat.`, true); });
       nextBeat = beat = 0;
     },
-    stop() { touching.clear(); held = sung = null; },
+    stop() { touching.clear(); painting.clear(); held = sung = null; },
     clear() { clay.reset(); changed = true; done = 0; kit.tell(hint(), true); },
     save: () => clay.save(),
     load(then) { clay.load(then); changed = true; },

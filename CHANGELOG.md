@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 6.0.0 (2026-12-31)
 
+- Drums, a new mode: six drums and cymbals in the air and a stick in each hand. It works out when your stick arrives, so the sound comes closer to your stroke. With the loop pedal, the band and MIDI.
+- Pottery, a new mode: shape clay on a turning wheel, paint rings of glaze and hear the form as music. Saves a file for a 3D printer.
 - Together, a new button in Strings: two devices on the same Wi-Fi share their strings, hands and notes. You connect them by scanning a code. No server, and your camera picture never leaves your device.
 - Loop, a new button in Strings: press, play, press again and it repeats. Play more layers over it, each with its own instrument. Undo takes off the last one.
 - Music, a new button in Strings: chords instead of single notes, a band with drums and bass in four styles that follows your tempo, and MIDI to another program on your computer.

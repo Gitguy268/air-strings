@@ -58,6 +58,7 @@ test('pressing the side makes it taller, a hand from above makes a hollow', () =
   const before = deep();
   for (let i = 0; i < 60; i++) clay.open(0.3, 0.2, 0.3, 0.15);
   assert.ok(deep() < before / 2);
+  assert.ok(clay.save().inner.at(-1) > 0.18, 'there is room for your arm');
 });
 
 test('a hand knows whether it is inside or against the side', () => {
@@ -71,6 +72,7 @@ test('a hand knows whether it is inside or against the side', () => {
   assert.equal(top(0.1, 1.3, clay), null);
   assert.equal(top(0.1, 0.6, clay).where, 'in');
   assert.equal(top(0.5, 0.6, clay).where, 'in', 'also when it pushes outwards');
+  assert.equal(top(2, 0.6, clay), null, 'a hand cannot leave through the wall');
   assert.equal(top(0.1, 1.3, clay), null);
   const front = createTouch();
   assert.ok(front(0.05, 0.4, clay).r > 0.6, 'a hand in front does not cut it in two');
