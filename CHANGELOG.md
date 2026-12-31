@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `speed.html` no longer runs out of memory halfway on an iPhone.
+
 ## 6.0.0 (2026-12-31)
 
 - Drums, a new mode: six drums and cymbals in the air and a stick in each hand. It works out when your stick arrives, so the sound comes closer to your stroke. With the loop pedal, the band and MIDI.
