@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Together, a new button in Strings: two devices on the same Wi-Fi share their strings, hands and notes. You connect them by scanning a code. No server, and your camera picture never leaves your device.
 - Loop, a new button in Strings: press, play, press again and it repeats. Play more layers over it, each with its own instrument. Undo takes off the last one.
 - Music, a new button in Strings: chords instead of single notes, a band with drums and bass in four styles that follows your tempo, and MIDI to another program on your computer.
 - On a slow device the picture no longer goes blank for a moment when the page lowers its sharpness.

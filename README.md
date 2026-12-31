@@ -4,7 +4,7 @@
 
 Pull strings out of the air and play them in front of your webcam. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
-[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
+[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Play together](#play-together) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
 [![Test](https://github.com/Gitguy268/midair/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/midair/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -153,6 +153,18 @@ A loop remembers notes and not sound. That is why it can pull them to the beat, 
 
 MIDI needs Chrome, Edge or Firefox on a computer. On a Mac, first turn on the IAC Driver in Audio MIDI Setup. Where a browser has no MIDI the choice is not shown.
 
+## Play together
+
+Two devices can share the same strings. You see each other's hands, and both sides can play, move and pull every string.
+
+1. Press Together in Strings. A code appears.
+2. Scan it with the camera of the other device, open the link and press Join. That device now shows a code too.
+3. Hold that code in front of the camera of the first device, which reads it while your hands are being followed. Without a camera, copy the code and paste it.
+
+Notes, drums and loops sound on both sides, each with its own instrument. If the connection drops, the strings stay with you.
+
+Only points and notes go to the other device, never your camera picture. They go there directly and not through a server, so both devices have to be on the same Wi-Fi. A guest network often keeps devices apart, and then it does not work.
+
 ## Your own song
 
 Pick "Your song…" at the end of the Sound list and choose a file, or drop one on the page. It takes what your browser can play, such as mp3, m4a and wav, up to 20 minutes. Protected files from Apple Music do not work. The song stays on your device and is gone when you close the page.
@@ -205,6 +217,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
 | `band.js` | Chords, tempo, loops and the styles of the band, counted in beats. No page needed, so the tests cover it |
 | `music.js`, `midi.js` | The buttons of Music and Loop, and what they make sound; MIDI out. They load when you use them |
+| `together.js` | Playing on two devices: the pairing codes, the connection and what goes across. Everything that comes in is checked |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
@@ -374,6 +387,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
 - A second hand can take a third of a second to be noticed.
 - Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
+- Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
