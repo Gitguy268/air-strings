@@ -43,17 +43,18 @@ AirModes.scans = async (kit) => {
       vec3 a = (-halfSize - from) * inv, b = (halfSize - from) * inv;
       vec3 lo = min(a, b), hi = max(a, b);
       float t = max(0., max(lo.x, max(lo.y, lo.z))), end = min(hi.x, min(hi.y, hi.z));
-      bool inside = t <= 0.;
+      bool inside = t <= 0., opened = false;
       if (cut) {
         float along = dot(normal, dir), away = offset - dot(normal, from);
         if (abs(along) < 1e-5) { if (away < 0.) return 0; }
-        else if (along < 0.) t = max(t, away / along);
+        else if (along < 0.) { opened = away / along > t; t = max(t, away / along); }
         else end = min(end, away / along);
       }
       if (t >= end) return 0;
       p = from + dir * (t + 1e-4);
       vec2 v = at(p);
-      if (!inside && (v.g > .98 || v.g > .5 && v.r > level)) return 2; // dark bone counts, the dark rim of the skin does not
+      // Dark bone counts, but not the dark rim of the skin, nor what was left empty at the edge of the scan.
+      if (!inside && (opened && v.g > .98 || v.g > .5 && v.r > level)) return 2;
       for (int i = 0; i < limit; i++) {
         if (t > end) return 0;
         p = from + dir * t;
@@ -159,6 +160,7 @@ AirModes.scans = async (kit) => {
   let pointed = null; // { p, name }
   let step = null;
   let wanted = 0;
+  let menu = null; // the picked scans in the strip
 
   const HOME = times(turn([1, 0, 0], 24 * DEGREE), times(turn([0, 1, 0], -28 * DEGREE), [[-1, 0, 0], [0, 0, 1], [0, 1, 0]]));
   function home() {
@@ -207,6 +209,7 @@ AirModes.scans = async (kit) => {
       lit = 0;
       pointed = null;
       buttons();
+      if (!about.id && menu) menu.selectedIndex = -1; // so that every scan in the list can be picked again
       kit.tell(hint(), true);
       return true;
     } catch (error) {
@@ -253,7 +256,7 @@ AirModes.scans = async (kit) => {
         const set = all[Math.floor(Math.random() * all.length)];
         const who = await people(set[0]);
         if (!who.length) continue;
-        const found = (await scansOf(who[Math.floor(Math.random() * who.length)])).filter(({ mb }) => mb > 1 && mb < Math.min(40, MOST_MB));
+        const found = (await scansOf(who[Math.floor(Math.random() * who.length)])).filter(({ mb }) => mb > 1 && mb < 13); // or you wait too long
         if (!found.length || mine !== wanted) continue;
         if (await open(online(set, found[Math.floor(Math.random() * found.length)]))) return;
       }
@@ -275,7 +278,7 @@ AirModes.scans = async (kit) => {
       library = element('dialog', { id: 'library', ariaLabel: 'More scans' }, element('header', {}, title, to, element('button', { textContent: 'Close', onclick: () => library.close() })), search, list);
       document.body.append(library);
       let asked = 0;
-      const row = (name, more, onclick, disabled = false) => element('li', {}, element('button', { onclick, disabled }, element('span', { textContent: name }), element('small', { textContent: more })));
+      const row = (name, more, onclick, disabled = false) => element('li', {}, element('button', { onclick, disabled }, element('span', { textContent: name }), ' ', element('small', { textContent: more })));
       const say = (text) => list.replaceChildren(element('li', { textContent: text }));
       async function fill() {
         const mine = ++asked;
@@ -314,7 +317,7 @@ AirModes.scans = async (kit) => {
           const again = element('li', {}, element('button', { textContent: 'Somebody else from this dataset', onclick: () => inside(set) }));
           list.replaceChildren(...found.map((file) => row(file.key.split('/').at(-1).replace(/\.nii(\.gz)?$/, '').replace(/^sub-[^_]+_/, ''),
             `${file.mb.toFixed(1)} MB${file.mb > MOST_MB ? ', too large for this device' : ''}`, () => { library.close(); open(online(set, file)); }, file.mb > MOST_MB)), again);
-          if (!found.length) list.prepend(element('li', { textContent: 'No scans of the whole body part here, only films of activity.' }));
+          if (!found.length) list.prepend(element('li', { textContent: 'Only films of brain activity here, no still scan.' }));
         } catch { if (mine === asked) say('OpenNeuro does not answer. Try again later.'); }
       }
       search.oninput = () => fill();
@@ -406,6 +409,7 @@ AirModes.scans = async (kit) => {
   function pointer(type, p, e) {
     const id = e.pointerId;
     if (type === 'down') {
+      kit.understood();
       const reach = e.reach ?? (e.pointerType === 'mouse' ? 12 : 26);
       const at = e.aim ?? p;
       holders.set(id, { p, what: e.shiftKey ? 'tilt' : cut && nearEdge(at, reach) ? 'cut' : 'turn' });
@@ -430,6 +434,7 @@ AirModes.scans = async (kit) => {
   function wheel(e) {
     if (!scan) return;
     e.preventDefault();
+    kit.understood();
     const by = e.deltaY * (e.deltaMode ? 16 : 1);
     if (e.ctrlKey || e.metaKey) return resize(Math.exp(-by * 0.006));
     cut ??= { normal: [...STRAIGHT[straight][0]], offset: 1 };
@@ -462,7 +467,7 @@ AirModes.scans = async (kit) => {
       const close = Math.hypot(...at) < 1.7 / Math.min(1, scale);
       const sure = flat.get(hand.id)(!hand.pinched && !hand.held && close && isFlat(hand.world), t);
       if (blade?.id === hand.id && !sure) blade = null;
-      if (!blade && sure === 1 && !holders.size) blade = { id: hand.id, knife: createKnife() };
+      if (!blade && sure === 1 && !holders.size) { blade = { id: hand.id, knife: createKnife() }; kit.understood(); }
       if (blade?.id === hand.id) {
         const { normal, offset } = blade.knife.follow({ points: hand.raw, world: hand.world }, at, t);
         setCut(snap(unit(back(way, normal))), offset, centreOf(hand.steady));
@@ -609,7 +614,7 @@ AirModes.scans = async (kit) => {
   return {
     start() {
       drop();
-      kit.choice('Scan', 'scan', Object.fromEntries(picked.map((s) => [s.id, s.name])), (id) => {
+      menu = kit.choice('Scan', 'scan', Object.fromEntries(picked.map((s) => [s.id, s.name])), (id) => {
         if (scan?.about.id !== id) open(small(picked.find((s) => s.id === id)));
       });
       kit.button('More scans…', openLibrary);
