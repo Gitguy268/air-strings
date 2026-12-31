@@ -1,8 +1,10 @@
-// Rain: drops, snow or sparks fall through your room. They land on what the camera sees, and a pinch gathers them.
+// Rain: drops, snow or sparks fall through your room and land on what the camera sees, or it burns there with the fire of DOOM
+// (fire.js). A pinch gathers it.
 AirModes.rain = (kit) => {
   'use strict';
   const { createGL } = AirGL;
   const { createDepth, sizeOf } = AirDepth;
+  const { createFire, kindle } = AirFire;
   const COUNT = matchMedia('(pointer: coarse)').matches ? 16000 : 65000;
   const SLOW_MS = 220; // a depth picture that takes longer is no use
   const REACH = 0.34; // how far a pinch gathers, in heights of the picture
@@ -12,6 +14,7 @@ AirModes.rain = (kit) => {
     rain: { name: 'Rain', pull: 2.6, fall: 1.5, bounce: 0.22, slip: 0.985, stay: 0.9, wide: 0.85, long: 0.02, glow: 0.62, share: 0.75, colours: [0.82, 0.91, 1, 0.82, 0.91, 1], dark: 0.4, notes: 150 },
     snow: { name: 'Snow', pull: 0.05, fall: 0.2, bounce: 0, slip: 0, stay: 9, wide: 2.9, long: 0, glow: 0.75, share: 1, colours: [1, 1, 1, 1, 1, 1], dark: 0.34, notes: 330 },
     sparks: { name: 'Sparks', pull: 1.5, fall: 0.55, bounce: 0.55, slip: 0.97, stay: 1.2, wide: 1.3, long: 0.016, glow: 0.9, share: 0.3, colours: [1, 0.8, 0.35, 1, 0.22, 0.05], dark: 0.5, notes: 200 },
+    fire: { name: 'Fire', burns: true, dark: 0.45, notes: 210 },
   };
 
   const gpu = createGL();
@@ -185,6 +188,7 @@ AirModes.rain = (kit) => {
   const feedback = gl.createTransformFeedback();
 
   function scatter() {
+    if (KINDS[kind].burns) { fire = null; return; }
     const { fall } = KINDS[kind];
     const aspect = kit.width / kit.height;
     const all = new Float32Array(COUNT * 8);
@@ -283,7 +287,7 @@ AirModes.rain = (kit) => {
       const at = landing();
       if (!at) continue;
       kit.play(kit.step(3 + Math.round((1 - at.y / kit.height) * 16)), at, 0.08 + 0.22 * at.z);
-      rings.push({ ...at, t: now });
+      if (KINDS[kind].burns) fire?.flames.light(at.x / CELL, at.y / CELL, 3); else rings.push({ ...at, t: now });
       return;
     }
   }
@@ -299,24 +303,51 @@ AirModes.rain = (kit) => {
     Object.assign(mine, { x: p.x, y: p.y });
     if (type !== 'up') return;
     gathering.delete(e.pointerId);
-    pops.push({ x: p.x, y: p.y, frames: 2 });
+    pops.push({ x: p.x, y: p.y, frames: KINDS[kind].burns ? 8 : 2 });
     const many = Math.min(5, 1 + Math.floor((performance.now() - mine.since) / 250));
     const low = 2 + Math.round((1 - p.y / kit.height) * 9);
     for (let i = 0; i < many; i++) kit.play(kit.step(low + i * 2), p, 0.5, i * 0.045);
   }
 
+  // --- Fire ------------------------------------------------------------------------------------------------
+
+  const CELL = 5; // frame units
+  const STEP = 30; // ms
+  const embers = document.createElement('canvas');
+  const ink = embers.getContext('2d');
+  let fire = null; // { flames, picture, of: the depth it burns on, wait }
+  function burn(now, dt) {
+    const [across, down] = [Math.ceil(kit.width / CELL), Math.ceil(kit.floor / CELL)];
+    if (fire?.flames.width !== across || fire.flames.height !== down) {
+      Object.assign(embers, { width: across, height: down });
+      fire = { flames: createFire(across, down), picture: ink.createImageData(across, down), of: undefined, wait: 0 };
+    }
+    const { flames } = fire;
+    if (fire.of !== seen) {
+      kindle(flames, seen && ((a, b) => nearnessAt({ x: a * CELL, y: b * CELL })));
+      fire.of = seen;
+    }
+    fire.wait = Math.min(3 * STEP, fire.wait + dt * (kit.calm.matches ? 0.4 : 1));
+    if (fire.wait < STEP) return;
+    for (; fire.wait >= STEP; fire.wait -= STEP) {
+      // The longer you hold it, the bigger the ball of fire between your fingers.
+      for (const p of gathering.values()) flames.light(p.x / CELL, p.y / CELL, 2 + Math.min(7, (now - p.since) / 300));
+      for (const p of pops) flames.light(p.x / CELL, p.y / CELL, 4 + 12 * (1 - p.frames / 8));
+      flames.step(0.35 * Math.sin(now / 2300) + 0.2 * Math.sin(now / 700));
+    }
+    flames.paint(fire.picture.data);
+    ink.putImageData(fire.picture, 0, 0);
+  }
+
   // --- Drawing ---------------------------------------------------------------------------------------------
 
-  function draw(g, now, dt) {
+  function drops(now, dt) {
     const it = KINDS[kind];
     const { width: W, height: H } = kit;
     const aspect = W / H;
-    look();
-    if (!kit.camera && seen) { seen = null; gpu.fillBytes(depth, { width: 1, height: 1, data: new Uint8Array(1) }); }
     const { x, y, w, h } = kit.cover();
     const hands = [...[...gathering.values()].map((p) => [p.x / H, p.y / H, 1, REACH]), ...pops.map((p) => [p.x / H, p.y / H, -1, 0])].slice(0, 4);
     while (hands.length < 4) hands.push([0, 0, 0, 0]);
-    pops = pops.filter((p) => --p.frames > 0);
 
     const sharp = Math.min(kit.stage.width / W, 1920 / W);
     gpu.wipe(Math.round(W * sharp), Math.round(H * sharp));
@@ -350,12 +381,26 @@ AirModes.rain = (kit) => {
     gl.bindVertexArray(to.show);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     gl.bindVertexArray(null);
+  }
+
+  function draw(g, now, dt) {
+    const it = KINDS[kind];
+    const { width: W, height: H } = kit;
+    look();
+    if (!kit.camera && seen) { seen = null; gpu.fillBytes(depth, { width: 1, height: 1, data: new Uint8Array(1) }); }
+    if (it.burns) burn(now, dt); else drops(now, dt);
+    pops = pops.filter((p) => --p.frames > 0);
 
     // A darker room, or you would not see them.
     g.fillStyle = `rgba(3, 8, 20, ${kit.camera ? it.dark : 0.75})`;
     g.fillRect(0, 0, W, H);
     g.globalCompositeOperation = 'lighter';
-    g.drawImage(gpu.canvas, 0, 0, W, H);
+    if (it.burns) {
+      g.imageSmoothingEnabled = false; // squares, as in the game
+      g.globalCompositeOperation = 'source-over';
+      g.drawImage(embers, 0, 0, embers.width * CELL, embers.height * CELL);
+      g.imageSmoothingEnabled = true;
+    } else g.drawImage(gpu.canvas, 0, 0, W, H);
     g.globalCompositeOperation = 'source-over';
 
     if (kit.camera && eyes === 'loading') {
@@ -382,7 +427,7 @@ AirModes.rain = (kit) => {
 
   const mode = {
     start() {
-      kit.choice('What falls', 'rain', Object.fromEntries(Object.entries(KINDS).map(([id, { name }]) => [id, name])), (id) => { kind = id; scatter(); });
+      kit.choice('Effect', 'rain', Object.fromEntries(Object.entries(KINDS).map(([id, { name }]) => [id, name])), (id) => { kind = id; scatter(); });
       if (!eyes) wake();
     },
     stop() { gathering.clear(); pops = []; rings = []; },
