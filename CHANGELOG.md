@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Time, a new mode: the gap between thumb and index finger is the moment you see. Close them and the video runs back. Ten videos, all public domain or CC BY. Also with mouse, touch and arrow keys.
+- Hands, a choice under More: exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only the ring. They work in every mode except Table tennis.
+- Hand tracking: Fast is now the default. If you chose Normal before, it stays Normal. When Fast does not load or is too slow on your device, the page uses Normal by itself.
+
 ## 5.0.0 (2026-12-31)
 
 - New name: Air strings is now Midair. Your settings and learned pinch stay.

@@ -1,0 +1,72 @@
+[
+ {
+  "id": "cactus",
+  "name": "A cactus that blooms for one night",
+  "by": "Grant Nielsen",
+  "licence": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Epiphyllum_Time-lapse_-_10.30.10.webm"
+ },
+ {
+  "id": "mushrooms",
+  "name": "Mushrooms in one week",
+  "by": "NatureCam Naturfilme",
+  "licence": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Kr%C3%A4uterseitling_Zeitraffer_-_King_Oyster_Mushroom_timelapse.webm"
+ },
+ {
+  "id": "rocket",
+  "name": "Artemis I leaves for the Moon",
+  "by": "NASA",
+  "licence": "public domain",
+  "page": "https://images.nasa.gov/details/KSC-20221116--MH-FMX-01-0001-Artemis_1_slowmo_liftoff-3314595"
+ },
+ {
+  "id": "cannon",
+  "name": "The atomic cannon, 1953",
+  "by": "US Air Force and Department of Energy",
+  "licence": "public domain",
+  "page": "https://archive.org/details/gov.doe.0800015"
+ },
+ {
+  "id": "tower",
+  "name": "A tower falls in Frankfurt",
+  "by": "Winrich Tränkner",
+  "licence": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:AfE-Tower_Blasting_Close-Up_in_240-fps_Slow-Motion.webm"
+ },
+ {
+  "id": "cicada",
+  "name": "A cicada leaves its old skin",
+  "by": "G. Edward Johnson",
+  "licence": "CC BY 4.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Cicada_Final_Molt_Brood_X_timelapse_9_2021-05-20.webm"
+ },
+ {
+  "id": "strawberries",
+  "name": "Strawberries that nobody ate",
+  "by": "Mark Rigler",
+  "licence": "CC BY 2.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Strawberries_time-lapse.ogv"
+ },
+ {
+  "id": "sun",
+  "name": "The Sun throws out plasma",
+  "by": "NASA Goddard and SDO",
+  "licence": "public domain",
+  "page": "https://images.nasa.gov/details/GSFC_20150501_SDO_m11864_Phoenix"
+ },
+ {
+  "id": "amaryllis",
+  "name": "An amaryllis opens",
+  "by": "Amada44",
+  "licence": "CC BY 3.0",
+  "page": "https://commons.wikimedia.org/wiki/File:Time-lapse_video_of_a_Hippeastrum_cultivar.ogv"
+ },
+ {
+  "id": "storms",
+  "name": "A day of thunderstorms, from space",
+  "by": "CSU/CIRA and NOAA",
+  "licence": "public domain",
+  "page": "https://commons.wikimedia.org/wiki/File:Active_Thunderstorms_Across_the_Central_U_S_for_Over_Twenty-Four_Hours_(CIRA_2026-05-19_-_nolabels).webm"
+ }
+]

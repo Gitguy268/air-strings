@@ -138,7 +138,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 #more { display: none; }
 body[data-mode=start] #controls { display: none; }
 
-body:not([data-game=strings]) :is(#harp, #song-file, #way, #song-again, #song-part), body[data-game=pong] :is(#clear, #undo) { display: none; }
+body:not([data-game=strings]) :is(#harp, #song-file, #way, #song-again, #song-part), body:is([data-game=pong], [data-game=time]) :is(#clear, #undo) { display: none; }
 
 #tools {
   position: fixed;
