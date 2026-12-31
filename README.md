@@ -152,9 +152,9 @@ The camera picture is newer than what the page knows about your hands, so in a q
 
 ## Fast hand tracking
 
-Hand tracking under More is set to Normal. Pick Fast when your hands move faster than the page can follow, above all on a phone. Between two answers of MediaPipe a second, small network then follows your hands to the newest camera picture. It also holds on to a hand for a moment when a swing smears it.
+MediaPipe finds your hands, but its answers come late, above all on a phone. Between two answers a second, small network follows your hands to the newest camera picture. It also holds on to a hand for a moment when a swing smears it.
 
-The first time it downloads about 4 MB, most of it the program that runs the network, and it uses more battery. If it does not load or is too slow on your device, the page goes back to Normal. With the printed racket in Table tennis the page always uses Normal.
+This is on by default. The first time it downloads about 4 MB, most of it the program that runs the network, and it uses more battery. Set Hand tracking under More to Normal to do without it. If it does not load or is too slow on your device, the page goes back to Normal. With the printed racket in Table tennis the page always uses Normal.
 
 ## Run it locally
 
@@ -181,7 +181,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pinch.js`, `pinch-net.js` | The small network that recognises a pinch, and its weights |
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
-| `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads when you pick it |
+| `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads after the camera has started |
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
@@ -212,7 +212,7 @@ The camera is always a little late. When a finger is moving fast, the path is ex
 
 Whether you pinch is decided by a network of 529 numbers. It looks at the gap between thumb and index finger, the shape of the hand and how both moved in the last quarter of a second, so fingers that come close while you talk or wave do not count. It takes about 2 microseconds per hand.
 
-With Fast hand tracking, a network of 226,365 numbers gets two small grey pictures: your hand in the last picture that MediaPipe answered, and your hand now. It says how far each of the 21 points moved and how sure it is about that. An answer that comes late is followed through all pictures since then, so mistakes do not pile up. MediaPipe's own answers still decide whether you pinch, because they have the fingers more exact. The network runs in [ONNX Runtime Web](https://onnxruntime.ai) on the processor, so that it does not wait for MediaPipe on the graphics chip.
+With Fast hand tracking, a network of 226,365 numbers gets two small grey pictures: your hand in the last picture that MediaPipe answered, and your hand now. It says how far each of the 21 points moved and how sure it is about that. An answer that comes late is followed through all pictures since then, so mistakes do not pile up. MediaPipe's own answers still decide whether you pinch and which moment of a video Time shows, because they have the fingers more exact. The network runs in [ONNX Runtime Web](https://onnxruntime.ai) on the processor, so that it does not wait for MediaPipe on the graphics chip.
 
 The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
 
@@ -232,7 +232,7 @@ A normal video only runs forward well, because most of its pictures say what cha
 
 The table tennis physics, rival and marker sheet come from [3d-pong](https://github.com/AliAgabalayev/3d-pong) by Ali Agabalazade, ported from Godot. The markers are read with [js-aruco2](https://github.com/damianofalcioni/js-aruco2). When a swing smears them, `markers.js` looks for the same pattern smeared in the same direction.
 
-The video stays in your browser. Starting the camera downloads about 11 MB of tracking code and model from jsDelivr and Google. A picked scan is 0.7 to 6 MB, a video of Time 1.4 to 7 MB, Rain adds 19 MB from Hugging Face and a runtime, Vanish adds 250 KB, and Tree and Table tennis load three.js from jsDelivr.
+The video stays in your browser. Starting the camera downloads about 15 MB of tracking code and models from jsDelivr, Google and this site. A picked scan is 0.7 to 6 MB, a video of Time 1.4 to 7 MB, Rain adds 19 MB from Hugging Face and a runtime, Vanish adds 250 KB, and Tree and Table tennis load three.js from jsDelivr.
 
 ## Speed
 

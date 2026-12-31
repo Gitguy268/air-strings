@@ -1,5 +1,5 @@
 // "Hand tracking: Fast". Between two answers of MediaPipe, which come late, a small network follows the hands from the
-// picture of the last answer to the newest one. Trained by scripts/train-fast.py; loads only when you pick Fast.
+// picture of the last answer to the newest one. Trained by scripts/train-fast.py; the default, and it loads once the camera is on.
 (function (root) {
   'use strict';
 

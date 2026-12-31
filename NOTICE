@@ -19,7 +19,7 @@ Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
 - The selfie segmenter model by Google: Apache-2.0. Loaded by Vanish from storage.googleapis.com. Not included here.
-- ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net when you pick Fast hand tracking or Rain, or
+- ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net by Fast hand tracking and when you pick Rain or
   choose a song. Not included here.
 - The MRI scans of Scans: each one keeps the licence of its source, CC0 1.0 or CC BY 4.0. scans/picked.json and
   https://github.com/Gitguy268/midair-scans name the source, makers and licence of each. Under CC BY 4.0, shrunk and

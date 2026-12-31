@@ -97,7 +97,8 @@ AirModes.time = async (kit) => {
     const hands = kit.air.hands.filter((h) => !h.lost);
     const hand = hands.find((h) => h.id === who) ?? hands[0];
     who = hand?.id ?? null;
-    if (hand) { want = momentOf(hand.points); touched = true; }
+    // The newest of `past` is the tracker's own answer: the points of Fast are worse at how far the fingers are apart.
+    if (hand) { want = momentOf(hand.past.at(-1).points); touched = true; }
     if (touched) { seen.low = Math.min(seen.low, at); seen.high = Math.max(seen.high, at); if (knows()) kit.understood(); }
     else if (!touched && !kit.calm.matches) want = Math.min(1, want + dt / 7000);
     const before = at;

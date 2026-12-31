@@ -494,14 +494,15 @@
     air.forgetHands(performance.now());
   }
 
-  // --- Fast hand tracking: an option, in fast.js. It loads when you pick it and the camera is on.
+  // --- Fast hand tracking: the default, in fast.js. It loads once the camera is on, and until then Normal does the work.
 
   function normalTracking(why) {
     fast?.close();
     fast = null;
     $('tracking').value = 'normal';
     fastOff = why;
-    tell(`${why} Hand tracking is back to Normal.`);
+    // Who never chose Fast has nothing to do with this; ?fps shows it.
+    if (kept('tracking') === 'fast') tell(`${why} Hand tracking is back to Normal.`);
   }
 
   async function useTracking() {
@@ -1455,7 +1456,7 @@
   addEventListener('drop', (e) => { e.preventDefault(); const [file] = e.dataTransfer.files; if (file) openSong(file); });
   if ([...$('hands').options].some((o) => o.value === kept('hands'))) $('hands').value = kept('hands');
   $('hands').onchange = () => keep('hands', $('hands').value);
-  $('tracking').value = kept('tracking') === 'fast' ? 'fast' : 'normal';
+  $('tracking').value = kept('tracking') === 'normal' ? 'normal' : 'fast';
   $('tracking').onchange = () => { keep('tracking', $('tracking').value); useTracking(); };
   $('shortcuts').checked = kept('shortcuts') === 'on';
   $('shortcuts').onchange = () => keep('shortcuts', $('shortcuts').checked ? 'on' : 'off');

@@ -79,6 +79,7 @@ test('when MediaPipe loses a hand it holds on for a moment, but only while it is
 
 test('with fast tracking the last answer decides about the pinch, and the points about the place', () => {
   const { createHands } = require('../pointer.js');
+  const { momentOf } = require('../clips.js');
   const scripted = require('./hand.js');
   const random = scripted.seeded(3);
   const at = (x, gap) => scripted.hand(random, { x, y: 300, gap, mid: true, noise: 0 }).points;
@@ -90,9 +91,11 @@ test('with fast tracking the last answer decides about the pinch, and the points
       const base = Math.max(0, i - i % 3 - 3);
       hands.track([{ side: 'Right', points: at(400 + i * 5, 0.05), shape: { t: base * 33, points: at(400 + base * 5, gapOf(base)) } }], i * 33);
     }
-    return { log, x: hands.list[0].steady[8].x };
+    return { log, x: hands.list[0].steady[8].x, moment: momentOf(hands.list[0].past.at(-1).points) };
   };
-  assert.deepEqual(run(() => 1).log, []);
+  const open = run(() => 1);
+  assert.deepEqual(open.log, []);
+  assert.equal(open.moment, 1); // Time reads the fingers from the answer too
   const { log, x } = run((base) => (base > 14 ? 0.05 : 1));
   assert.deepEqual(log.map(([what]) => what), ['down']);
   assert.ok(x > 560); // where the points are, not where the answer was

@@ -8,7 +8,7 @@
 - Notes: 24 notes from a 5-note scale. Longer strings are lower.
 - Also works with mouse, touch and number keys.
 - Pinch detection: a small network in plain JavaScript (pinch.js, pinch-net.js), trained with scripts/train-pinch.js on recordings from record.html.
-- Fast hand tracking (option, off by default): fast.js and models/fast-hands.onnx follow the hands between the answers of MediaPipe. Trained with scripts/train-fast.py on IPN Hand (CC BY 4.0).
+- Fast hand tracking (on by default): fast.js and models/fast-hands.onnx follow the hands between the answers of MediaPipe. Trained with scripts/train-fast.py on IPN Hand (CC BY 4.0).
 - Your own song: song.js finds the beats of an audio file on the device (models/beats.onnx, Beat This!, MIT). A flick plays the next beat, or each string its own.
 - Picture in step with your hands (option): shows the camera picture that belongs to the tracked hands.
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
