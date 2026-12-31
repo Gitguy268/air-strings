@@ -10,6 +10,7 @@
 - Pinch detection: a small network in plain JavaScript (pinch.js, pinch-net.js), trained with scripts/train-pinch.js on recordings from record.html.
 - Fast hand tracking (on by default): fast.js and models/fast-hands.onnx follow the hands between the answers of MediaPipe. Trained with scripts/train-fast.py on IPN Hand (CC BY 4.0).
 - Your own song: song.js finds the beats of an audio file on the device (models/beats.onnx, Beat This!, MIT). A flick plays the next beat, or each string its own.
+- Loop pedal, chords, a band (drums and bass, four styles, follows your tempo) and MIDI out: band.js, music.js, midi.js. For Strings.
 - Picture in step with your hands (option): shows the camera picture that belongs to the tracked hands.
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
 - Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.

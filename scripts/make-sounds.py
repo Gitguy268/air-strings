@@ -2,11 +2,11 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy"]
 # ///
-"""Make sounds/<instrument>/<midi note>.m4a from the VCSL recordings (CC0).
+"""Make sounds/<instrument>/<midi note>.m4a and drums/<drum>.m4a from the VCSL recordings (CC0).
 
-Usage: uv run scripts/make-sounds.py CACHE_FOLDER [--probe]
+Usage: uv run scripts/make-sounds.py CACHE_FOLDER [--probe | --drums]
 Needs ffmpeg. Downloads a few hundred MB into CACHE_FOLDER the first time.
---probe only prints what was measured and writes nothing.
+--probe only prints what was measured and writes nothing. --drums makes only the drums.
 """
 import json
 import re
@@ -46,6 +46,19 @@ INSTRUMENTS = {
     "tubular-bells": (r"Tubular Bells 1/.*_f+_", 1, (2,), 5),
     "bowed-psaltery": (r"Psaltery.*/LongBow/", 1, STRING, 8),
     "bowed-vibraphone": (r"Vibraphone/Bowed/", 1, (1,), 10),
+}
+
+# id: (file, seconds to keep, how loud its peak is)
+DRUMS = {
+    "kick": ("Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v5_rr1_Sum.wav", 0.45, 0.95),
+    "snare": ("Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_HitSN_v7_rr1_Mid.wav", 0.4, 0.8),
+    "rim": ("Membranophones/Struck Membranophones/Snare Drum, Modern 1/Snare2_stick_v1_rr1_Mid.wav", 0.25, 0.6),
+    "hat": ("Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitC_v3_rr1_Mid.wav", 0.25, 0.45),
+    "open": ("Idiophones/Struck Idiophones/Hi-Hat Cymbal/HiHat_HitO_rr1_Mid.wav", 1.2, 0.45),
+    "high": ("Membranophones/Struck Membranophones/Tom 1/Stick/TomH_HitS_v4_rr1_Mid.wav", 0.8, 0.8),
+    "low": ("Membranophones/Struck Membranophones/Tom 2/Stick/TomL_HitS_v4_rr1_Mid.wav", 1, 0.85),
+    "crash": ("Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_hit_stick_f1.wav", 3, 0.6),
+    "shaker": ("Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav", 0.25, 0.35),
 }
 
 
@@ -93,10 +106,31 @@ def cents_off(x, freq, partials):
     return found[int(np.searchsorted(weight, weight[-1] / 2))][0]
 
 
+def encode(x, target, filters="anull"):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-af", filters,
+                    "-c:a", "aac", "-b:a", "64k", "-map_metadata", "-1", "-movflags", "+faststart", target],
+                   input=x.astype(np.float32).tobytes(), check=True)
+
+
+def drums(cache):
+    for name, (path, seconds, peak) in DRUMS.items():
+        x = load(fetch(path, cache))
+        x = x[onset(x):][:int(seconds * RATE)].copy()
+        fade = int(0.6 * len(x))
+        x[-fade:] *= np.linspace(1, 0, fade) ** 2
+        encode(x * peak / np.abs(x).max(), OUT.parent / "drums" / f"{name}.m4a")
+    print("drums", sum(f.stat().st_size for f in (OUT.parent / "drums").glob("[!.]*.m4a")) // 1000, "KB")
+
+
 def main():
     cache = Path(sys.argv[1])
     probe = "--probe" in sys.argv
     cache.mkdir(parents=True, exist_ok=True)
+    if not probe:
+        drums(cache)
+    if "--drums" in sys.argv:
+        return
     tree = [e["path"] for e in json.load(urllib.request.urlopen(TREE))["tree"] if e["type"] == "blob"]
     for name, (pattern, octaves, partials, seconds) in INSTRUMENTS.items():
         notes = {}
@@ -131,12 +165,8 @@ def main():
             body = keep[:int(0.6 * RATE)]
             keep *= min(0.16 / np.sqrt(np.mean(body ** 2)), 0.89 / np.abs(keep).max())
             target = OUT / name / f"{midi}.m4a"
-            target.parent.mkdir(parents=True, exist_ok=True)
             # Playing at another rate puts the recording exactly on its note.
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-",
-                            "-af", f"asetrate={RATE * 2 ** (-cents / 1200):.3f},aresample={RATE}",
-                            "-c:a", "aac", "-b:a", "64k", "-map_metadata", "-1", "-movflags", "+faststart", target],
-                           input=keep.astype(np.float32).tobytes(), check=True)
+            encode(keep, target, f"asetrate={RATE * 2 ** (-cents / 1200):.3f},aresample={RATE}")
             total += target.stat().st_size
         if not probe:
             print(name, chosen, f"{total / 1000:.0f} KB", flush=True)

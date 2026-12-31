@@ -80,7 +80,7 @@ Third-party parts keep their own licences:
   fonts/OFL-anybody.txt.
 - Goudy Bookletter 1911 (fonts/goudy-bookletter-1911.woff2, fewer characters than the original) by Barry
   Schwartz: SIL Open Font License 1.1, see fonts/OFL-goudy-bookletter-1911.txt.
-- The recordings in sounds/ come from the Versilian Community Sample Library by Versilian Studios and
+- The recordings in sounds/ and drums/ come from the Versilian Community Sample Library by Versilian Studios and
   contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
 
 Ideas, no code:

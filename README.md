@@ -4,7 +4,7 @@
 
 Pull strings out of the air and play them in front of your webcam. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
-[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
+[Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
 [![Test](https://github.com/Gitguy268/midair/actions/workflows/test.yml/badge.svg)](https://github.com/Gitguy268/midair/actions/workflows/test.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
@@ -137,6 +137,22 @@ There are four looks: real strings, a printed songbook, old hi-fi hardware, and 
 
 Under More you choose how your hands look, in every mode except Table tennis: dots, lines, an exoskeleton, an X-ray, neon, a cartoon glove, a hologram, fire, or only the ring between your fingers.
 
+## Chords, loops and a band
+
+These are for Strings. Loop is in the bar, and Music opens the rest. All of it also works with a pinch in the air.
+
+| Choice | What it does |
+| --- | --- |
+| Loop | Press, play, press again: what you played repeats, in whole bars. Press once more to play a layer over it. Undo takes off the last layer, Stop loop takes off everything |
+| Play | Notes, or chords: a string then strums the chord on its note, in the direction of your flick |
+| Band | Drums and bass in four styles: pop, slow, shuffle and bossa. The bass follows the last string you played |
+| Tempo | Yours follows the beat you play, or choose a number |
+| MIDI to | Sends your notes, the bass and the drums to a program on the same computer, such as GarageBand or Ableton |
+
+A loop remembers notes and not sound. That is why it can pull them to the beat, and why every layer keeps the instrument it was played on. If you play without a clear beat, the loop is as long as what you played and nothing is moved.
+
+MIDI needs Chrome, Edge or Firefox on a computer. On a Mac, first turn on the IAC Driver in Audio MIDI Setup. Where a browser has no MIDI the choice is not shown.
+
 ## Your own song
 
 Pick "Your song…" at the end of the Sound list and choose a file, or drop one on the page. It takes what your browser can play, such as mp3, m4a and wav, up to 20 minutes. Protected files from Apple Music do not work. The song stays on your device and is gone when you close the page.
@@ -187,6 +203,8 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
 | `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads after the camera has started |
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
+| `band.js` | Chords, tempo, loops and the styles of the band, counted in beats. No page needed, so the tests cover it |
+| `music.js`, `midi.js` | The buttons of Music and Loop, and what they make sound; MIDI out. They load when you use them |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
@@ -206,7 +224,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
 | `scripts/make-scans.py`, `list-scans.py` | Make the small scans of midair-scans and the list of open datasets |
 | `scripts/make-clips.py` | Makes the clips of Time from the original videos |
-| `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
+| `scripts/make-sounds.py` | Makes the files in `sounds/` and `drums/` from the original recordings |
 
 [MediaPipe Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) finds 21 points per hand in each camera frame. A string plays when the path of a fingertip since the last frame crosses it, so fast flicks between two frames still count. Strings crossed in one frame sound one after another, like a strum.
 
@@ -355,6 +373,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. MediaPipe now runs in the background there too, seen on that phone. The quicker tracker for one hand has not been tried on a phone yet. The scores for the iPhone above come from its recordings, followed on a Mac.
 - In Low Power Mode an iPhone draws only 30 times per second, and the page cannot change that. It says so when it notices.
 - A second hand can take a third of a second to be noticed.
+- Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
