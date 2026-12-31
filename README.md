@@ -225,7 +225,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pinch.js`, `pinch-net.js` | The small network that recognises a pinch, and its weights |
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
-| `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads after the camera has started |
+| `fast.js`, `models/fast-hands.onnx`, `models/touch.onnx` | Fast hand tracking: one network follows the hands, the other sees whether the fingertips touch. Loads after the camera has started |
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
 | `band.js` | Chords, tempo, loops and the styles of the band, counted in beats. No page needed, so the tests cover it |
 | `music.js`, `midi.js` | The buttons of Music and Loop, and what they make sound; MIDI out. They load when you use them |
@@ -247,6 +247,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `speed.html` | Shows in half a minute what hand tracking costs on your device |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
+| `scripts/prepare-touch.py`, `label-touch.js`, `train-touch.py`, `export-touch.py` | Make the network that sees whether the fingertips touch |
 | `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
 | `scripts/make-scans.py`, `list-scans.py` | Make the small scans of midair-scans and the list of open datasets |
 | `scripts/make-clips.py` | Makes the clips of Time from the original videos |
@@ -263,6 +264,8 @@ Whether you pinch is decided by a network of 529 numbers. It looks at the gap be
 With Fast hand tracking, a network of 226,365 numbers gets two small grey pictures: your hand in the last picture that MediaPipe answered, and your hand now. It says how far each of the 21 points moved and how sure it is about that. An answer that comes late is followed through all pictures since then, so mistakes do not pile up. MediaPipe's own answers still decide whether you pinch and which moment of a video Time shows, because they have the fingers more exact. The network runs in [ONNX Runtime Web](https://onnxruntime.ai) on the processor, so that it does not wait for MediaPipe on the graphics chip.
 
 The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
+
+A second network of 105,777 numbers decides whether thumb and index finger touch. It does not look at points but at the fingertips themselves: three small grey pictures around them, from now, 60 ms ago and 120 ms ago. The points that MediaPipe gives are often too far apart in a pinch, or too close in a loose hand, and the picture shows the difference. It learned from photos of [HaGRID](https://github.com/hukenovs/hagrid) (the OK sign touches, other signs do not), from moving hands in IPN Hand, and from four private videos of the maker. Only its own model file has another licence, CC BY-SA 4.0, because of HaGRID. Normal hand tracking does not use it.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
@@ -361,6 +364,35 @@ Normal against Fast on two recordings with video of one person, made on 2026-12-
 
 After 4.0 one of these four recordings has one flick more that sounds. The other numbers are the same.
 
+The network that sees touch was tested on two newer recordings of the same person, also made on 2026-12-31. A first version met them once, after everything about it was fixed. It saw 61 of 62 pinches on the Mac and 60 of 62 on the iPhone, with no false ones, but only 12 of 16 flicks on the iPhone (14 on the Mac). After that two rules were changed and the network was trained again with these recordings, so they are no longer new to it. "Not trained on it" is therefore the column to trust most: two networks that never got that recording, though they did get others of this person, and the rules were chosen with it:
+
+| | Live before | Now | Not trained on it |
+| --- | --- | --- | --- |
+| Mac: pinches seen on a tone | 62 of 62 | 62 of 62 | 62 and 62 |
+| Mac: pinches that were not asked for, per minute | 6.3 | 0 | 0.5 and 1.0 |
+| Mac: drags dropped | 2 of 6 | 1 of 6 | 1 and 2 |
+| Mac: took the right spot | 11 of 12 | 11 of 12 | 11 and 11 of 12 |
+| Mac: flicks that sound | 11 of 16 | 14 of 16 | 15 and 15 |
+| iPhone: pinches seen on a tone | 62 of 62 | 61 of 62 | 61 and 62 |
+| iPhone: pinches that were not asked for, per minute | 5.3 | 0.5 | 0.5 and 0.5 |
+| iPhone: drags dropped | 1 of 6 | 1 of 6 | 1 and 1 |
+| iPhone: took the right spot | 12 of 12 | 11 of 11 | 11 of 11 and 12 of 12 |
+| iPhone: flicks that sound | 16 of 16 | 15 of 16 | 15 and 16 |
+
+Pinches that were not asked for are counted over 2.1 minutes of resting, talking, waving and other movements. What it misses are mostly hands seen from the side or in front of a face.
+
+A network that was trained without any video of this person comes closest to what a stranger gets. With the same rules, on all four recordings:
+
+| | Mac, older | iPhone, older | Mac, newer | iPhone, newer |
+| --- | --- | --- | --- | --- |
+| Pinches seen on a tone | 61 of 62 | 60 of 62 | 61 of 62 | 61 of 62 |
+| Pinches that were not asked for, per minute | 2.1 | 1.1 | 1.0 | 1.0 |
+| Drags dropped | 2 of 6 | 0 of 6 | 1 of 6 | 1 of 6 |
+| Took the right spot | 11 of 11 | 11 of 11 | 9 of 11 | 11 of 11 |
+| Flicks that sound | 4 of 10 | 9 of 10 | 12 of 16 | 16 of 16 |
+
+There is no recording of somebody else yet.
+
 How far the dots are from the fingertips, in widths of a palm, in a screen recording of 38 seconds of one person playing on an iPhone. It was played back on a Mac with the delay of the phone. The time for one hand on the phone is an estimate from the Mac, not a measurement, and the video is not published. "Quick" is faster than four palms per second:
 
 | Median | Before | Now | In step |
@@ -411,7 +443,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - Time and the styles of hands were tested with scripted hands and recorded hand points, not yet with a real hand or on a real phone. A style is drawn flat over your hand, so it fits less well when you turn your hand sideways.
 - In Rain things close behind each other look like one thing, and drops and flames follow a quick movement a little late.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
-- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute.
+- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute. The network that sees touch brings that to about one or fewer.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
 - Vanish needs a camera that stands still. After it moves, the room is learned again.
 - A pinch with your fingers pointing straight at the camera is hard to see. Hold your hand a little sideways.
@@ -427,4 +459,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The idea and look come from [a video by yurii17k](https://www.instagram.com/reel/DhhuCjoB6ds/). This is an independent version with its own code. The other modes started from videos by [elivtley](https://www.instagram.com/reel/Dgumwtuposv/), [ciakk_kiim](https://www.instagram.com/reel/Db-CWglpfpr/), [lilian.chiuuu](https://www.instagram.com/reel/Df83WTfBx9T/), [royrodenhaeuser](https://www.instagram.com/reel/Dgi1c_zNg89/), [decayingsun](https://www.instagram.com/reel/DhPjac0ozDm/), [kopacreative.lv](https://www.instagram.com/reel/DaxgD2kIUt1/) and AliAgabalayev ([Vanish](https://www.instagram.com/reel/DhN8UqqJAio/), [table tennis](https://www.instagram.com/reel/Dhdbz5Upw4C/)). Third-party licences are in [NOTICE](NOTICE).
 
-[MIT](LICENSE) © Lucas Van De Weerd
+[MIT](LICENSE) © Lucas Van De Weerd, except `models/touch.onnx`, which is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [NOTICE](NOTICE).

@@ -13,8 +13,8 @@ const blank = path.join(root, 'pinch-net.js');
 if (!fs.existsSync(blank)) fs.writeFileSync(blank, '');
 require.cache[require.resolve(blank)] = { id: blank, filename: blank, loaded: true, exports: { mean: [], scale: [], layers: [{ w: [[]], b: [0] }] } };
 const { describe } = require('../pinch.js');
-const { FIT, palmOf, createHands } = require('../pointer.js');
-const { read, learn, handsOf, secondFrom, QUIET } = require('../tests/recordings.js');
+const { FIT, palmOf } = require('../pointer.js');
+const { read, learn, handsOf, secondFrom, tracks, label } = require('../tests/recordings.js');
 
 const SEED = Number(process.env.SEED ?? 1);
 const PASSES = 30; // how often every recording is seen, each time as a slightly different hand
@@ -27,48 +27,6 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function seeded(seed) {
   return () => ((seed = Math.imul(seed ^ (seed >>> 15), 1 | seed) + 0x6d2b79f5 | 0) >>> 0) / 2 ** 32;
-}
-
-// The pictures of every hand in order, paired the way the page does it.
-function tracks(frames) {
-  const hands = createHands({ to: { down() {}, move() {}, up() {} } });
-  const found = new Map();
-  frames.forEach((frame, f) => {
-    hands.track(frame.hands, frame.t, frame.late);
-    for (const { id, raw } of hands.list) {
-      const h = frame.hands.findIndex((x) => x.points === raw);
-      if (h < 0) continue;
-      const palm = palmOf(raw);
-      if (!found.has(id)) found.set(id, []);
-      found.get(id).push({ f, h, t: frame.t, points: raw, palm, gap: dist(raw[4], raw[8]) / palm });
-    }
-  });
-  return [...found.values()];
-}
-
-// A tone says that you pinched, but not exactly when. So a pinch is where the fingers were closest around a tone.
-// Pictures that could be either are left out (null).
-function label(part, frames) {
-  const labels = frames.map((f) => f.hands.map(() => (QUIET.includes(part.id) ? 0 : null)));
-  if (QUIET.includes(part.id)) return labels;
-  const cues = part.cues.filter((c) => c.want === 'pinch').map((c) => ({ t: c.t, open: part.cues.find((o) => o.want === 'open' && o.t > c.t).t }));
-  for (const track of tracks(frames)) {
-    const open = Math.min(1.2, track.map((e) => e.gap).sort((a, b) => a - b)[Math.floor(track.length * 0.6)]);
-    for (const e of track) if (e.gap > 0.62 * open) labels[e.f][e.h] = 0;
-    for (const cue of cues) {
-      const around = track.filter((e) => e.t > cue.t - 450 && e.t < cue.open + 300);
-      const low = Math.min(...around.map((e) => e.gap));
-      if (low > 0.45 * open) continue; // no pinch after this tone
-      const closed = around.filter((e) => e.gap < low + 0.22 * (open - low));
-      closed.forEach((e, i) => {
-        labels[e.f][e.h] = 1;
-        const last = closed[i - 1];
-        if (!last || (part.id !== 'drag' && e.t - last.t >= 200)) return;
-        for (const m of around) if (m.t > last.t && m.t < e.t) labels[m.f][m.h] = 1;
-      });
-    }
-  }
-  return labels;
 }
 
 // Another hand doing the same: turned, stretched, with other fingers, a trembling tracker, a slower camera.

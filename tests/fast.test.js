@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createFollower, squareOf, into, outOf, crop } = require('../fast.js').engine();
+const { createFollower, squareOf, into, outOf, crop, cutOf, half } = require('../fast.js').engine();
 
 const [W, H] = [320, 240];
 // A hand in shares of the picture, as MediaPipe gives it, and a picture that needs no pixels.
@@ -23,6 +23,64 @@ test('a crop shows what is there, and black outside the picture', () => {
   const s = { x: 160, y: 120, rx: 40, ry: 0, dx: 0, dy: 40 };
   near(crop({ grey, width: W, height: H }, s)[0], 120 / W, 0.01);
   assert.equal(crop({ grey, width: W, height: H }, { ...s, x: -100 })[0], 0);
+});
+
+test('thumb and index finger are cut out exactly as for training', () => {
+  const [width, height] = [200, 150];
+  const grey = Uint8Array.from({ length: width * height }, (_, i) => { const [x, y] = [i % width, Math.floor(i / width)]; return x * 7 + y * 13 + Math.floor(x * y / 9); });
+  const p = Float32Array.from({ length: 42 }, (_, k) => { const i = k >> 1; return k % 2 ? 120 - i * 29 % 83 + 0.2 * i : 60 + i * 37 % 71 + 0.3 * i; });
+  const cut = cutOf({ grey, width, height }, p);
+  // What cut() in scripts/prepare-touch.py makes of the same picture.
+  [[0, 0, 149], [5, 40, 62], [20, 20, 221], [31, 32, 204], [50, 10, 106], [63, 63, 38]].forEach(([j, i, want]) => near(cut[j * 64 + i] * 255, want, 3));
+});
+
+test('a picture of half the size is the mean of four', () => {
+  assert.deepEqual([...half({ grey: Uint8Array.from([0, 4, 10, 10, 4, 8, 10, 14]), width: 4, height: 2 }).grey], [4, 11]);
+});
+
+test('every hand gets a touch from three moments, once for each picture, and keeps it when a new answer comes', async () => {
+  const fed = [];
+  const feel = async (cuts, n) => { fed.push([0, 1, 2].map((k) => Math.round(cuts[k * 4096 + 2080] * 255))); return Array.from({ length: n }, () => fed.length / 100); };
+  const f = createFollower(say(0.05), feel);
+  // Every picture is a little brighter, so its brightness tells when it was made.
+  const film = (t) => { const [width, height] = [W * 2, H * 2]; const fine = { grey: new Uint8Array(width * height).fill(t / 4 + 10), width, height }; return { t, ...half(fine), fine }; };
+  const light = (t) => Math.round(t / 4 + 10);
+  await f.picture(film(0));
+  let got = await f.answer([hand()], 0);
+  assert.deepEqual(fed, [[light(0), light(0), light(0)]]); // nothing older yet
+  for (const t of [32, 64, 96, 128, 160]) got = await f.picture(film(t));
+  assert.deepEqual(fed.at(-1), [light(160), light(96), light(32)]);
+  assert.equal(got.hands[0].touch, 0.06);
+  got = await f.answer([hand()], 128);
+  assert.equal(fed.length, 6);
+  assert.equal(got.hands[0].touch, 0.06);
+});
+
+test('a touch that was seen decides about the pinch, and the shape of the fingers does not', () => {
+  const { createHands } = require('../pointer.js');
+  const scripted = require('./hand.js');
+  const log = [];
+  const hands = createHands({ to: { down: (id, p, { t }) => log.push(['down', t]), move() {}, up: (id, p, { t }) => log.push(['up', t]) } });
+  // Fingers that look closed all the time, and touch from picture 20 to 30.
+  for (let i = 0; i < 50; i++) hands.track([{ side: 'Right', points: scripted.hand(scripted.seeded(3), { x: 400, y: 300, gap: 0.2, mid: true, noise: 0 }).points, touch: i >= 20 && i < 30 ? 0.97 : 0.03 }], i * 33);
+  assert.equal(log.length, 2);
+  assert.ok(log[0][1] <= 22 * 33 && log[1][1] >= 30 * 33 && log[1][1] <= 34 * 33, JSON.stringify(log));
+});
+
+test('fingers that are wide apart let go though the touch is in doubt, and narrow ones hold on', () => {
+  const { createHands } = require('../pointer.js');
+  const scripted = require('./hand.js');
+  const lets = (gap) => {
+    const events = [];
+    const hands = createHands({ to: { down() {}, move() {}, up() {} }, emit: (e) => events.push(e.type) });
+    for (let i = 0; i < 50; i++) {
+      const open = i >= 30;
+      hands.track([{ side: 'Right', points: scripted.hand(scripted.seeded(3), { x: 400, y: 300, gap: open ? gap : 0.2, mid: true, noise: 0 }).points, touch: i < 20 ? 0 : open ? 0.55 : 0.97 }], i * 33);
+    }
+    return events.at(-1) === 'unpinch';
+  };
+  assert.equal(lets(1.1), true);
+  assert.equal(lets(0.5), false);
 });
 
 test('a late answer catches up with the newest picture', async () => {
@@ -118,4 +176,16 @@ test('with fast tracking a string that you pinch, pull a little and let go sound
   }
   assert.equal(notes, 1);
   assert.deepEqual([air.strings.length, string.a.x, string.b.x], [1, 400, 400]);
+});
+
+test('a short pinch on a string plucks it, and holding it still for a while does not', () => {
+  const { createAir } = require('../strings.js');
+  const scripted = require('./hand.js');
+  for (const [pictures, notes] of [[8, 1], [40, 0]]) {
+    let played = 0;
+    const air = createAir((e) => { if (e.type === 'play') played++; });
+    air.add({ x: 400, y: 100 }, { x: 400, y: 500 });
+    for (let i = 0; i < 80; i++) air.track([{ side: 'Right', points: scripted.hand(scripted.seeded(3), { x: 400, y: 300, gap: 0.2, mid: true, noise: 0 }).points, touch: i >= 20 && i < 20 + pictures ? 0.97 : 0.03 }], i * 33);
+    assert.equal(played, notes, `${pictures} pictures`);
+  }
 });

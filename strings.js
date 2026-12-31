@@ -11,6 +11,8 @@
   const SHORTEST = 112;
   const PX_PER_NOTE = 29.64;
   const REMOVE_BELOW = 60;
+  const PLUCK_SPEED = 900;
+  const PLUCK_MS = 700; // a hand that pinches a string and lets go within this time plucks it, also without pulling
 
   const GRAB_END = 44;
   const GRAB_BODY = 26;
@@ -185,7 +187,7 @@
       if (grip.part !== 'bend') tune(grip.string);
     }
 
-    function drop(grip, t) {
+    function drop(grip, t, plucks) {
       const s = grip.string;
       if (!strings.includes(s)) return;
       if (grip.part === 'bend') {
@@ -193,7 +195,7 @@
         const along = clamp(project(s.bend, s.a, s.b), 0.02, 0.98);
         const pulled = dist(s.bend, pointAt(s, along));
         s.bend = null;
-        if (pulled > 6) play(s, clamp(pulled * 40, MIN_SPEED, 6000), along, t);
+        if (pulled > 6 || plucks) play(s, clamp(pulled * 40, plucks ? PLUCK_SPEED : MIN_SPEED, 6000), along, t);
       } else if ([...held.values()].some((h) => h.grip?.string === s)) {
         return; // another hand or finger still holds it
       } else if (length(s) < (s.least ?? REMOVE_BELOW)) {
@@ -225,7 +227,7 @@
     function down(id, p, { aim = p, reach = 0, pull = Infinity, hold = 0, least, t = 0 } = {}) {
       const grip = grab(aim, reach);
       const others = [...held.values()];
-      const me = { p, from: p, pull, since: t + hold, least, grip, off: { x: 0, y: 0 }, draft: false };
+      const me = { p, from: p, pull, since: t + hold, plucks: hold ? t + PLUCK_MS : 0, least, grip, off: { x: 0, y: 0 }, draft: false };
       const put = (h, string, part, q) => { h.grip = { string, part }; h.off = { x: string[part].x - q.x, y: string[part].y - q.y }; };
       held.set(id, me);
       if (grip) {
@@ -267,7 +269,7 @@
       if (!h) return false;
       if (h.grip) move(id, p);
       held.delete(id);
-      if (h.grip) drop(h.grip, t);
+      if (h.grip) drop(h.grip, t, t < h.plucks);
       return !!h.grip;
     }
 

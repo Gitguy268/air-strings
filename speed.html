@@ -38,7 +38,7 @@
   // One network for all rounds: a phone has no memory left for a second one. `round` is what gets its answers now.
   let round = null;
   let network = null;
-  const load = () => (network ??= AirFast.createFast(new URL('models/fast-hands.onnx', location.href).href, { onHands: ({ ms }) => round?.read(ms), onFail: (e) => round?.fail(e) })
+  const load = () => (network ??= AirFast.createFast(...['fast-hands', 'touch'].map((name) => new URL(`models/${name}.onnx`, location.href).href), { onHands: ({ ms }) => round?.read(ms), onFail: (e) => round?.fail(e) })
     .catch((e) => { say(`  fast tracking did not load: ${e.message || e}`); return null; }));
 
   async function phase(tracker, way) {

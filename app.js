@@ -639,7 +639,7 @@
     fastMs.length = 0;
     fastOff = '';
     try {
-      loadingFast = script('fast.js').then(() => AirFast.createFast(new URL(`${FILES}models/fast-hands.onnx`, location.href).href, {
+      loadingFast = script('fast.js').then(() => AirFast.createFast(...['fast-hands', 'touch'].map((name) => new URL(`${FILES}models/${name}.onnx`, location.href).href), {
         onHands: (found) => onFast?.(found),
         onFail(error) { console.error(error); normalTracking('Fast hand tracking stopped.'); },
       }));
@@ -788,8 +788,8 @@
     if (zoom !== 1) Object.assign(box, { x: width / 2 + (box.x - width / 2) * zoom, y: height / 2 + (box.y - height / 2) * zoom, w: box.w * zoom, h: box.h * zoom });
     checkSight(found, now);
     const placed = (points) => points.map((p) => ({ x: box.x + (1 - p.x) * box.w, y: box.y + p.y * box.h }));
-    air.track(found.map(({ points, world, side, shape }) => ({
-      side, world, points: placed(points), shape: shape && { t: shape.t, points: placed(shape.points) },
+    air.track(found.map(({ points, world, side, shape, touch }) => ({
+      side, world, touch, points: placed(points), shape: shape && { t: shape.t, points: placed(shape.points) },
     })), seen, now - taken);
     const pointing = air.hands.find((h) => !h.pinched);
     if (pointing && now - lastTip > 700) {

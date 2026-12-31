@@ -1,10 +1,11 @@
 // "Hand tracking: Fast". Between two answers of MediaPipe, which come late, a small network follows the hands from the
 // picture of the last answer to the newest one. Trained by scripts/train-fast.py; the default, and it loads once the camera is on.
+// A second one sees in that newest picture whether thumb and index finger touch. Trained by scripts/train-touch.py.
 (function (root) {
   'use strict';
 
   const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-  const LONG = 320; // pixels across the small grey pictures
+  const LONG = 640; // pixels across the grey pictures; hands are followed in one of half that size
 
   // Copied into the worker as text, so it can use nothing from outside itself.
   function engine() {
@@ -13,6 +14,8 @@
     const KEEP_MS = 500; // of pictures, for answers that come late
     const OLD_MS = 450; // without a newer answer the network has nothing to hold on to
     const UNSURE = 0.35; // palms; it says itself how far off it may be
+    const FINGERS = 40; // pixels to a palm in a cut of thumb and index finger, as in scripts/prepare-touch.py
+    const LAGS = [60, 120]; // ms back that the touch network also sees
     const HOLD = 0.15; // the same when MediaPipe has lost the hand and nothing else tells where it is
 
     const dist = (p, a, b) => Math.hypot(p[a * 2] - p[b * 2], p[a * 2 + 1] - p[b * 2 + 1]);
@@ -70,10 +73,33 @@
       return out;
     }
 
+    // Thumb and index finger, fingers up: 64 x 64 values from 0 to 1, each the middle of four points. p in pixels of the picture.
+    function cutOf({ grey, width, height }, p) {
+      const out = new Float32Array(SIZE * SIZE);
+      const at = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? 0 : grey[y * width + x]);
+      const k = palmOf(p) / FINGERS / 2 / Math.max(dist(p, 0, 9), 1e-3); // half a pixel of the cut
+      const [upX, upY] = [(p[18] - p[0]) * k, (p[19] - p[1]) * k];
+      const [midX, midY] = [(p[8] + p[16]) / 2 - 0.5, (p[9] + p[17]) / 2 - 0.5];
+      for (let j = 0; j < 2 * SIZE; j++) {
+        const v = j - SIZE + 0.5;
+        for (let i = 0; i < 2 * SIZE; i++) {
+          const u = i - SIZE + 0.5;
+          const [x, y] = [midX - upY * u - upX * v, midY + upX * u - upY * v];
+          const [x0, y0] = [Math.floor(x), Math.floor(y)];
+          const [fx, fy] = [x - x0, y - y0];
+          const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+          const low = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+          out[(j >> 1) * SIZE + (i >> 1)] += (top * (1 - fy) + low * fy) / 1020;
+        }
+      }
+      return out;
+    }
+
+    // feel(cuts, n) gives for n hands how likely it is that thumb and index touch, from three cuts of each. Without it no hand has `touch`.
     // run(crops, points, n) gives n times 63 numbers: 42 movements in half squares and 21 logs of the doubt in palms.
-    function createFollower(run) {
-      let pictures = []; // { t, grey, width, height }, oldest first
-      let hands = []; // { side, world, shape, then, home, points }: the last answer, and where the hand is now
+    function createFollower(run, feel = null) {
+      let pictures = []; // { t, grey, width, height }, oldest first. The newest also has `fine`, the same twice as large
+      let hands = []; // { side, world, shape, then, home, points, cuts, touch }: the last answer, and where the hand is now
       let base = -Infinity; // when the picture of that answer was made
       let lost = false; // MediaPipe found nothing after that
 
@@ -98,13 +124,32 @@
         });
       }
 
+      async function touch() {
+        const { t, fine, width } = pictures.at(-1);
+        const list = hands.filter(({ cuts }) => cuts.at(-1)?.t !== t);
+        if (!feel || !fine || !list.length) return;
+        const all = new Float32Array(list.length * 3 * SIZE * SIZE);
+        list.forEach(({ points, cuts }, i) => {
+          cuts.push({ t, cut: cutOf(fine, points.map((v) => v * fine.width / width)) });
+          while (t - cuts[0].t > KEEP_MS) cuts.shift();
+          let last = cuts.at(-1).cut;
+          all.set(last, i * 3 * SIZE * SIZE);
+          LAGS.forEach((lag, k) => {
+            last = cuts.findLast((c) => c.t <= t - lag && c.t > t - lag - 80)?.cut ?? last;
+            all.set(last, (i * 3 + k + 1) * SIZE * SIZE);
+          });
+        });
+        const sure = await feel(all, list.length);
+        list.forEach((hand, i) => { hand.touch = sure[i]; });
+      }
+
       // The places of the hands in the newest picture, as shares of it, or null when only MediaPipe can tell.
       const places = () => {
         const last = pictures.at(-1);
         if (!hands.length) return null;
         return {
           t: last.t,
-          hands: hands.map(({ side, world, shape, points }) => ({ side, world, shape, points: Array.from({ length: 21 }, (_, k) => ({ x: points[k * 2] / last.width, y: points[k * 2 + 1] / last.height })) })),
+          hands: hands.map(({ side, world, shape, touch, points }) => ({ side, world, shape, touch, points: Array.from({ length: 21 }, (_, k) => ({ x: points[k * 2] / last.width, y: points[k * 2 + 1] / last.height })) })),
         };
       };
 
@@ -112,10 +157,12 @@
         // A new camera picture.
         async picture(picture) {
           if (pictures.length && picture.t <= pictures.at(-1).t) return null;
+          delete pictures.at(-1)?.fine;
           pictures.push(picture);
           while (picture.t - pictures[0].t > KEEP_MS) pictures.shift();
           if (picture.t - base > OLD_MS) hands = [];
           hands = await step(hands, picture);
+          await touch();
           return places();
         },
         // MediaPipe's answer about the picture of time t. From there it catches up with the newest picture.
@@ -127,35 +174,56 @@
           if (lost) return places();
           base = t;
           const { width, height } = pictures[from];
+          const before = hands.map(({ points, cuts, touch }) => ({ points, cuts, touch }));
           hands = found.map(({ points, world, side }) => {
             const p = Float32Array.from(points.flatMap(({ x, y }) => [x * width, y * height]));
             const s = squareOf(p);
-            return { side, world, shape: { t, points }, points: p, then: crop(pictures[from], s), home: into(p, s) };
+            return { side, world, shape: { t, points }, points: p, then: crop(pictures[from], s), home: into(p, s), cuts: [] };
           });
           const all = hands.length;
           for (const picture of pictures.slice(from + 1)) hands = await step(hands, picture);
+          // The same hand as before keeps what its fingers looked like.
+          for (const hand of hands) {
+            const near = ({ points: q }) => Math.hypot(q[18] - hand.points[18], q[19] - hand.points[19]);
+            const same = before.sort((a, b) => near(a) - near(b))[0];
+            if (same && near(same) < palmOf(hand.points)) { Object.assign(hand, { cuts: same.cuts, touch: same.touch }); before.shift(); }
+          }
+          await touch();
           return all ? places() : { t: pictures.at(-1).t, hands: [] };
         },
         forget() { pictures = []; hands = []; base = -Infinity; lost = false; },
       };
     }
-    return { createFollower, squareOf, into, outOf, crop };
+    // A grey picture of half the size, each pixel the middle of four.
+    function half({ grey, width, height }) {
+      const [w, h] = [width >> 1, height >> 1];
+      const out = new Uint8Array(w * h);
+      for (let y = 0, n = 0; y < h; y++) for (let x = 0; x < w; x++, n++) { const i = 2 * (y * width + x); out[n] = (grey[i] + grey[i + 1] + grey[i + width] + grey[i + width + 1] + 2) >> 2; }
+      return { grey: out, width: w, height: h };
+    }
+
+    return { createFollower, squareOf, into, outOf, crop, cutOf, half };
   }
 
   // Resolves to { picture(ImageBitmap, t), answer(hands, t), forget(), close() }. `onHands({ t, hands, ms })` gets the hands in
   // the picture of time t; `hands` is null when only MediaPipe can tell. After `onFail(error)` it is of no use any more.
-  function createFast(model, { onHands, onFail }) {
-    const code = `const { createFollower } = (${engine})();
+  function createFast(model, touch, { onHands, onFail }) {
+    const code = `const { createFollower, half } = (${engine})();
       let follower, pen, last = Promise.resolve();
       async function load() {
         const ort = await import(${JSON.stringify(`${ORT}ort.wasm.bundle.min.mjs`)});
         Object.assign(ort.env.wasm, { wasmPaths: ${JSON.stringify(ORT)}, numThreads: 1 });
-        const got = await fetch(${JSON.stringify(model)});
-        if (!got.ok) throw new Error('The model for fast tracking did not load: ' + got.status);
-        const net = await ort.InferenceSession.create(new Uint8Array(await got.arrayBuffer()), { executionProviders: ['wasm'] });
+        const open = async (file) => {
+          const got = await fetch(file);
+          if (!got.ok) throw new Error('The model for fast tracking did not load: ' + got.status);
+          return ort.InferenceSession.create(new Uint8Array(await got.arrayBuffer()), { executionProviders: ['wasm'] });
+        };
+        const [net, eye] = await Promise.all([open(${JSON.stringify(model)}), open(${JSON.stringify(touch)})]);
         const run = async (crops, points, n) => (await net.run({ crops: new ort.Tensor('float32', crops, [n, 2, 64, 64]), points: new ort.Tensor('float32', points, [n, 84]) })).moves.data;
         await run(new Float32Array(2 * 64 * 64), new Float32Array(84), 1);
-        follower = createFollower(run);
+        const feel = async (cuts, n) => (await eye.run({ cuts: new ort.Tensor('float32', cuts, [n, 3, 64, 64]) })).touch.data;
+        await feel(new Float32Array(3 * 64 * 64), 1);
+        follower = createFollower(run, feel);
         pen = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
       }
       function grey(picture, t) {
@@ -166,7 +234,8 @@
         const { data } = pen.getImageData(0, 0, width, height);
         const out = new Uint8Array(width * height);
         for (let i = 0, k = 0; i < out.length; i++, k += 4) out[i] = (data[k] * 77 + data[k + 1] * 150 + data[k + 2] * 29) >> 8;
-        return { t, grey: out, width, height };
+        const fine = { grey: out, width, height };
+        return { t, ...half(fine), fine };
       }
       async function work({ picture, found, t }) {
         if (!picture && !found) return follower.forget();
