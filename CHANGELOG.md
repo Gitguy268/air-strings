@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 5.0.0 (2026-12-31)
+
+- New name: Air strings is now Midair. Your settings and learned pinch stay.
+- Scans, a new mode: 45 MRI scans of people and animals that you cut open with a flat hand and turn with a pinch, or with mouse, touch and keys. "More scans" searches 1,191 open datasets.
+- Scans can name the parts of a brain, colour them and take off the skull. Not on phones.
+- Rain, a new mode: rain, snow or sparks land on you and your furniture. A pinch gathers them, an open hand lets them burst.
+- `record.html` also asks for a flat hand.
 - Your own song: choose a file, and every flick plays its next beat, or every string its own beat. The song stays on your device.
 - Picture in step with your hands, an option under More: the camera picture waits for hand tracking, so the dots sit on your fingers.
 - Hand tracking takes less than half the time while one hand is in view, in Normal and in Fast.

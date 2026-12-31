@@ -1,0 +1,494 @@
+[
+ {
+  "id": "child",
+  "name": "A child's head",
+  "group": "People",
+  "note": "From a study in which children watched a short film",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds000228/sub-pixar001/anat/sub-pixar001_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Richardson and others",
+  "page": "https://openneuro.org/datasets/ds000228",
+  "head": true
+ },
+ {
+  "id": "head",
+  "name": "A head",
+  "group": "People",
+  "note": "An adult, 7 tesla",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds003563/sub-yv98/ses-0551/anat/sub-yv98_ses-0551_run-02_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Lüsebrink and others",
+  "page": "https://openneuro.org/datasets/ds003563",
+  "head": true
+ },
+ {
+  "id": "sharp",
+  "name": "A brain at 9.4 tesla",
+  "group": "People",
+  "note": "UltraCortex, one of the strongest scanners for people",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005216/sub-1/ses-1/anat/sub-1_ses-1_T1w.nii",
+  "licence": "CC0-1.0",
+  "credit": "Mahler and others",
+  "page": "https://openneuro.org/datasets/ds005216",
+  "head": true
+ },
+ {
+  "id": "micron",
+  "name": "The 100 micron brain",
+  "group": "People",
+  "note": "Scanned for 100 hours after death, here at 0.5 mm",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds002179/derivatives/sub-EXC004/processed_data/MNI/Synthesized_FLASH25_in_MNI_v2_500um.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Edlow and others",
+  "page": "https://openneuro.org/datasets/ds002179"
+ },
+ {
+  "id": "arteries",
+  "name": "Arteries of the head",
+  "group": "People",
+  "note": "A scan that shows blood that flows",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds003949/sub-002/ses-20110127/anat/sub-002_ses-20110127_angio.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Di Noto and others",
+  "page": "https://openneuro.org/datasets/ds003949"
+ },
+ {
+  "id": "tumour",
+  "name": "A brain with a tumour",
+  "group": "People",
+  "note": "Before surgery",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds001226/sub-PAT05/ses-preop/anat/sub-PAT05_ses-preop_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Aerts and others",
+  "page": "https://openneuro.org/datasets/ds001226",
+  "head": true
+ },
+ {
+  "id": "spine",
+  "name": "Neck and spine",
+  "group": "People",
+  "note": "From the head down to the chest",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005616/sub-amuAM/anat/sub-amuAM_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "whole-spine dataset",
+  "page": "https://openneuro.org/datasets/ds005616",
+  "faceless": [
+   [
+    0.6,
+    1,
+    0.59,
+    0.88
+   ]
+  ]
+ },
+ {
+  "id": "spine-t2",
+  "name": "Neck and spine, fluid bright",
+  "group": "People",
+  "note": "The same person in a T2 scan",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005616/sub-amuAM/anat/sub-amuAM_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "whole-spine dataset",
+  "page": "https://openneuro.org/datasets/ds005616",
+  "faceless": [
+   [
+    0.6,
+    1,
+    0.6,
+    0.88
+   ]
+  ]
+ },
+ {
+  "id": "eye",
+  "name": "Eyes",
+  "group": "People",
+  "note": "Made while the person looked around",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds008973/sub-001/anat/sub-001_acq-full_rec-regu_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "MR-EyeTrack dataset",
+  "page": "https://openneuro.org/datasets/ds008973",
+  "faceless": [
+   [
+    0.87,
+    1,
+    0,
+    0.56
+   ],
+   [
+    0.6,
+    1,
+    0,
+    0.32
+   ]
+  ],
+  "cut": {
+   "normal": [
+    0,
+    0.2,
+    0.98
+   ],
+   "offset": 0.02
+  }
+ },
+ {
+  "id": "belly-0507",
+  "name": "Belly",
+  "group": "People",
+  "note": "Liver, kidneys, spleen and more",
+  "url": "https://huggingface.co/datasets/MedOtter/amos22-mri-dataset/resolve/main/train/imagesTr/amos_0507.nii.gz",
+  "licence": "CC-BY-4.0",
+  "credit": "AMOS, Ji and others",
+  "page": "https://zenodo.org/records/7155725"
+ },
+ {
+  "id": "belly-0518",
+  "name": "Belly, another person",
+  "group": "People",
+  "note": "Liver, kidneys, spleen and more",
+  "url": "https://huggingface.co/datasets/MedOtter/amos22-mri-dataset/resolve/main/train/imagesTr/amos_0518.nii.gz",
+  "licence": "CC-BY-4.0",
+  "credit": "AMOS, Ji and others",
+  "page": "https://zenodo.org/records/7155725"
+ },
+ {
+  "id": "belly-0593",
+  "name": "Belly, a third person",
+  "group": "People",
+  "note": "Liver, kidneys, spleen and more",
+  "url": "https://huggingface.co/datasets/MedOtter/amos22-mri-dataset/resolve/main/train/imagesTr/amos_0593.nii.gz",
+  "licence": "CC-BY-4.0",
+  "credit": "AMOS, Ji and others",
+  "page": "https://zenodo.org/records/7155725"
+ },
+ {
+  "id": "back-1",
+  "name": "Lower back",
+  "group": "People",
+  "note": "Vertebrae and discs",
+  "url": "https://zenodo.org/records/10159290/files/images.zip#images/1_t2.mha",
+  "licence": "CC-BY-4.0",
+  "credit": "SPIDER, van der Graaf and others",
+  "page": "https://zenodo.org/records/10159290"
+ },
+ {
+  "id": "back-2",
+  "name": "Lower back, another person",
+  "group": "People",
+  "note": "Vertebrae and discs",
+  "url": "https://zenodo.org/records/10159290/files/images.zip#images/2_t2.mha",
+  "licence": "CC-BY-4.0",
+  "credit": "SPIDER, van der Graaf and others",
+  "page": "https://zenodo.org/records/10159290"
+ },
+ {
+  "id": "penguin",
+  "name": "Gentoo penguin",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-37GPenguin/anat/sub-37GPenguin_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "penguin-chick",
+  "name": "Humboldt penguin chick",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-38HPenguin1w/anat/sub-38HPenguin1w_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "toucan",
+  "name": "Toucan",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-35TToucanAdult/anat/sub-35TToucanAdult_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "hornbill",
+  "name": "Hornbill",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-26NRHornbillAdult/anat/sub-26NRHornbillAdult_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "crow",
+  "name": "Crow",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-25LCrowAdult/anat/sub-25LCrowAdult_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "heron",
+  "name": "Heron",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-36BHeronAdult/anat/sub-36BHeronAdult_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "duck",
+  "name": "Duck",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-30MDuck/anat/sub-30MDuck_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "stilt",
+  "name": "Stilt",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-34BStilt/anat/sub-34BStilt_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "lapwing",
+  "name": "Lapwing",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-28BLapwing/anat/sub-28BLapwing_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "chicken",
+  "name": "Chick, two weeks old",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-20ChickenP14/anat/sub-20ChickenP14_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "raccoon-dog",
+  "name": "Raccoon dog",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-45JRaccoonDog/anat/sub-45JRaccoonDog_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "boar",
+  "name": "Wild boar",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-51JBoar/anat/sub-51JBoar_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "civet",
+  "name": "Palm civet",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-46MPalmCivet/anat/sub-46MPalmCivet_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "ferret",
+  "name": "Ferret",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-12Ferret/anat/sub-12Ferret_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "rabbit",
+  "name": "Rabbit",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-06RabbitAdult/anat/sub-06RabbitAdult_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "bat",
+  "name": "Fruit bat",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-07ERousetteAdult/anat/sub-07ERousetteAdult_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "squirrel",
+  "name": "Squirrel",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-10JSquirrelAdult/anat/sub-10JSquirrelAdult_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "guinea-pig",
+  "name": "Guinea pig",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-14GPig/anat/sub-14GPig_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "marmoset",
+  "name": "Newborn marmoset",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-16MarmosetP8/anat/sub-16MarmosetP8_run-01_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "mouse",
+  "name": "Mouse",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-02MouseICR/anat/sub-02MouseICR_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "rat",
+  "name": "Young rat",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-04Rat4w/anat/sub-04Rat4w_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "turtle",
+  "name": "Turtle",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-41CSTurtle/anat/sub-41CSTurtle_run-02_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "chameleon",
+  "name": "Chameleon",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-48PChameleon/anat/sub-48PChameleon_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "dragon",
+  "name": "Bearded dragon",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-44BDragon/anat/sub-44BDragon_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "gecko",
+  "name": "Gecko",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-47CGecko/anat/sub-47CGecko_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "snake",
+  "name": "Snake",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-52JSSnake/anat/sub-52JSSnake_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "salamander",
+  "name": "Salamander",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-39JFSalamander/anat/sub-39JFSalamander_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "hagfish",
+  "name": "Hagfish",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-43Hagfish/anat/sub-43Hagfish_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "lamprey",
+  "name": "Lamprey",
+  "group": "Animal heads and brains",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds005431/sub-42ALamprey/anat/sub-42ALamprey_T2w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Animal Brain Collection, Kumamoto, Komaki and Tsurugizawa",
+  "page": "https://openneuro.org/datasets/ds005431"
+ },
+ {
+  "id": "sheep",
+  "name": "Sheep",
+  "group": "Animals",
+  "note": "The whole head",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds004161/sub-01/ses-01/anat/sub-01_ses-01_T1w.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Turone sheep dataset",
+  "page": "https://openneuro.org/datasets/ds004161"
+ },
+ {
+  "id": "macaque-arteries",
+  "name": "Arteries of a macaque",
+  "group": "Animals",
+  "note": "",
+  "url": "https://s3.amazonaws.com/openneuro.org/ds008018/sub-macaWH01/anat/sub-macaWH01_angio.nii.gz",
+  "licence": "CC0-1.0",
+  "credit": "Macaque TOF-MRA dataset",
+  "page": "https://openneuro.org/datasets/ds008018"
+ }
+]

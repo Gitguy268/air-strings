@@ -12,7 +12,7 @@ One person following the prompts of [record.html](../record.html), twice on a Ma
 ## Format
 
 - `kind`: computer or phone. `camera`: the size of the camera picture.
-- `parts`: one for each prompt (`right`, `left`, `both`, `quick`, `near`, `far`, `aim`, `drag`, `rest`, `talk`, `wave`, `reach`, `flick`, `swing`), `ms` long.
+- `parts`: one for each prompt (`right`, `left`, `both`, `quick`, `near`, `far`, `aim`, `drag`, `rest`, `talk`, `wave`, `flat` (new in 5.0, not in these files), `reach`, `flick`, `swing`), `ms` long.
 - `began` (second recordings only): when the part started, and `film`: when the video that was made with it started, in ms on the same clock. The video is not published.
 - `view`: the size of the page. `box`: where the mirrored camera picture sat in it.
 - `cues`: the tones, with `t` in ms from the start of the part, what was asked (`want`) and where the dot was (`x`, `y`).

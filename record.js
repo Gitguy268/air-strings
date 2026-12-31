@@ -26,6 +26,7 @@
     { id: 'rest', say: 'Hold both hands up, relaxed. Do not pinch', ms: 8000 },
     { id: 'talk', say: 'Tell the camera about your day, using your hands', more: 'No pinching. Keep your hands in the picture', ms: 14000 },
     { id: 'wave', say: 'Wave, scratch your head, move your hands in and out of the picture', more: 'No pinching', ms: 10000 },
+    { id: 'flat', say: 'Hold one hand flat, like a knife. Tilt it and move it slowly', more: 'No pinching. Turn the palm to the camera, to the side and down', ms: 14000 },
     { id: 'reach', say: 'Move an open hand to each dot. Do not pinch', ms: 12000, cues: Array.from({ length: 8 }, (_, i) => ({ t: i * 1500, want: 'none', ...spot(i) })) },
     { id: 'flick', say: 'Flick a finger through the line on each tone', ms: 10600, line: true, cues: Array.from({ length: 10 }, (_, i) => ({ t: 600 + i * 1000, want: 'flick' })) },
     { id: 'swing', say: 'Swing your open hand like a table tennis racket on each tone', ms: 12600, cues: Array.from({ length: 8 }, (_, i) => ({ t: 600 + i * 1500, want: 'swing' })) },
@@ -203,7 +204,7 @@
 
   const file = () => new File(
     [JSON.stringify({ version: 1, kind: onPhone() ? 'phone' : 'computer', camera, film: film ? Math.round(film.from) : undefined, parts })],
-    'air-strings-hands.json', { type: 'application/json' });
+    'midair-hands.json', { type: 'application/json' });
 
   async function done() {
     part = null;
@@ -218,7 +219,7 @@
     $('how').hidden = true;
     $('film').hidden = true;
     const files = [file()];
-    if (film) files.push(new File(film.chunks, `air-strings-video.${film.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: film.type.split(';')[0] }));
+    if (film) files.push(new File(film.chunks, `midair-video.${film.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: film.type.split(';')[0] }));
     $('go').replaceWith(...files.map(saveButton));
   }
 

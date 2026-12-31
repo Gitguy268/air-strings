@@ -1,3 +1,3 @@
 # Security
 
-Please don't open a public issue for a security problem. Use GitHub's [private vulnerability reporting](https://github.com/Gitguy268/air-strings/security/advisories/new) instead.
+Please don't open a public issue for a security problem. Use GitHub's [private vulnerability reporting](https://github.com/Gitguy268/midair/security/advisories/new) instead.

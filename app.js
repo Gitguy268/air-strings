@@ -4,7 +4,7 @@
   const { reachOf, createFit, createStep } = AirPointer;
   const { SOUNDS, recordingFor } = AirSounds;
   // Opened by double-click, a page may not read the files next to it, so it asks the live site.
-  const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/air-strings/' : '';
+  const FILES = location.protocol === 'file:' ? 'https://gitguy268.github.io/midair/' : '';
   const BONES = [
     [0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [0, 17, 18, 19, 20], [5, 9, 13, 17],
   ];
@@ -807,7 +807,7 @@
 
   addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && mode !== 'start') { e.preventDefault(); return undo(); }
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+    if ((e.repeat && !extra?.keepsGoing) || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
     if (extra?.key && !['BUTTON', 'INPUT'].includes(e.target.tagName)) {
       wakeAudio();
       if (extra.key(e.key)) e.preventDefault();
@@ -1182,6 +1182,7 @@
   // Everything but Strings is in modes/<name>.js and loads when it is first picked. Each file adds a function to
   // AirModes that takes `kit` and returns { start, stop, draw(g, now, dt) } and what it needs of
   //   plain        it needs the tracker's own answers, also with fast tracking
+  //   keepsGoing   a key that you hold down counts again and again
   //   opaque       it paints the whole picture itself, ownHands: and the hands too
   //   person(mask) where the person is, for every camera picture; taken() runs when that picture is made
   //   track(hands, t, when the picture was made), onEvent(event), pointer('down' | 'move' | 'up', point, event), key(key), clear()
@@ -1192,6 +1193,8 @@
     vanish: { files: ['gestures.js', 'gl.js', 'strokes.js', 'modes/vanish.js'], camera: true },
     tree: { files: ['gestures.js', 'modes/tree.js'] },
     pong: { files: ['gestures.js', 'pong-physics.js', 'markers.js', 'modes/pong.js'] },
+    scans: { files: ['gestures.js', 'gl.js', 'nifti.js', 'knife.js', 'modes/scans.js'] },
+    rain: { files: ['gestures.js', 'gl.js', 'depth.js', 'modes/rain.js'], camera: true },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';
@@ -1365,7 +1368,7 @@
       recorder = null;
       $('record').textContent = 'Record';
       $('record').ariaPressed = 'false';
-      kit.save(new Blob(parts, { type }), `air-strings.${type.includes('mp4') ? 'mp4' : 'webm'}`);
+      kit.save(new Blob(parts, { type }), `midair.${type.includes('mp4') ? 'mp4' : 'webm'}`);
       tell('Saved to your downloads.');
       setTimeout(() => { if ($('status').textContent.startsWith('Saved')) tell(''); }, 4000);
     };
@@ -1406,6 +1409,7 @@
   $('sound').append(new Option('Your song…', 'song'));
 
   // Private windows and some file:// pages refuse storage; then choices last until the page closes.
+  // Still under the old name of this page, or everybody would lose their settings and their pinch.
   const keep = (key, value) => { try { localStorage.setItem(`air-strings ${key}`, value); } catch { /* not kept */ } };
   const kept = (key) => { try { return localStorage.getItem(`air-strings ${key}`); } catch { return null; } };
 

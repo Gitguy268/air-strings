@@ -1,4 +1,4 @@
-Air strings is MIT licensed, see LICENSE.
+Midair is MIT licensed, see LICENSE. It was called Air strings until version 5.
 
 The idea and the look of the strings, hands and tracking log come from a video by yurii17k:
 https://www.instagram.com/reel/DhhuCjoB6ds/
@@ -11,13 +11,24 @@ The other modes began with these videos. Ideas only, nothing from them is in thi
 - Tree: https://www.instagram.com/reel/Df83WTfBx9T/ by lilian.chiuuu
 - Vanish: https://www.instagram.com/reel/DhN8UqqJAio/ and https://github.com/AliAgabalayev/ActiveSight,
   which has no licence, so no code was used.
+- Scans: https://www.instagram.com/reel/Dgi1c_zNg89/ by royrodenhaeuser
+- Rain: https://www.instagram.com/reel/DhPjac0ozDm/ by decayingsun
 
 Third-party parts keep their own licences:
 - MediaPipe Tasks Vision 1.5.0 and the hand landmarker model by Google: Apache-2.0. Loaded when the
   camera starts, from cdn.jsdelivr.net and storage.googleapis.com. Not included here.
 - The selfie segmenter model by Google: Apache-2.0. Loaded by Vanish from storage.googleapis.com. Not included here.
-- ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net when you pick Fast hand tracking or
+- ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net when you pick Fast hand tracking or Rain, or
   choose a song. Not included here.
+- The MRI scans of Scans: each one keeps the licence of its source, CC0 1.0 or CC BY 4.0. scans/picked.json and
+  https://github.com/Gitguy268/midair-scans name the source, makers and licence of each. Under CC BY 4.0, shrunk and
+  turned upright: AMOS by Yuanfeng Ji and others, https://zenodo.org/records/7155725, and SPIDER by Jasper van der Graaf
+  and others, https://zenodo.org/records/10159290. "More scans" opens datasets marked CC0 or PDDL from
+  https://openneuro.org, straight from there. Not included here.
+- BrainChop (@brainchop/core 1.2.3) and its model mindmap-fast: MIT. Loaded from cdn.jsdelivr.net when you press "Name
+  the parts". Not included here.
+- Depth Anything V2 Small by Lihe Yang and others, converted to ONNX by onnx-community: Apache-2.0. Loaded by Rain from
+  https://huggingface.co/onnx-community/depth-anything-v2-small. Not included here.
 - models/beats.onnx is the network "small0" of Beat This! by Francesco Foscarin, Jan Schlüter and Gerhard Widmer,
   https://github.com/CPJKU/beat_this, converted to ONNX. song.js makes its input and reads its output in the same way.
   MIT, copyright (c) 2024 Institute of Computational Perception, JKU Linz, Austria, same terms as below.
@@ -35,7 +46,7 @@ Third-party parts keep their own licences:
   vendor/js-aruco2/LICENSE.txt.
 - The sounds in clicks/ are CC0 1.0 recordings from freesound.org: 628635 and 628636 by el_boss, 418555 by
   14FPanskaBubik_Lukas, 580967 by PelicanPolice and 376006 by Kinoton. Cut by 3d-pong, shortened here.
-- The room in docs/modes.webp is "Living room" by Carlos ZGZ, https://www.flickr.com/photos/carloszgz/15246771173/:
+- The room in docs/modes.webp and docs/new.webp is "Living room" by Carlos ZGZ, https://www.flickr.com/photos/carloszgz/15246771173/:
   CC0 1.0.
 - The distance to a polygon in modes/panes.js and modes/vanish.js follows code by Inigo Quilez,
   https://iquilezles.org/articles/distfunctions2d/: MIT, copyright Inigo Quilez, same terms as below.
@@ -48,6 +59,7 @@ Third-party parts keep their own licences:
   contributors, https://github.com/sgossner/VCSL: CC0 1.0. Shortened, tuned and compressed.
 
 Ideas, no code:
+- Light that builds up while the picture stands still, as in ThreeRT: https://github.com/meshy-dev/ThreeRT (MIT).
 - One note per stroke and dropping a hand that is found twice: https://github.com/AlapanMondal/air-strings by Alapan
   Mondal (MIT).
 - The first guess of the beats of a song: "Beat Tracking by Dynamic Programming" by Daniel P. W. Ellis (2007).
