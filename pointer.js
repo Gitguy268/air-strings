@@ -81,13 +81,14 @@
       const match = pair(found, t);
       found.forEach(({ points, side, world, shape }, i) => {
         const palmNow = palmOf(points);
-        const gap = dist(points[4], points[8]) / palmNow;
-        const bent = TIPS.map((tip) => curled(points, tip));
+        const fingers = (h) => ({ raw: h, gap: dist(h[4], h[8]) / palmOf(h), bent: TIPS.map((tip) => curled(h, tip)), t });
+        const here = fingers(points);
+        const { gap, bent } = here;
         const still = () => points.map((p) => ({ x: p.x, y: p.y, vx: 0, vy: 0 }));
         let hand = match[i];
         if (!hand) {
           hand = {
-            id: nextId++, side, world, seen: t, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
+            id: nextId++, side, world, seen: t, late: delay, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()),
             pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
           };
           hands.push(hand);
@@ -108,23 +109,25 @@
           hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
         }
         Object.assign(hand, { raw: points, world, seen: t, gap, bent });
+        hand.late = delay;
         const now = shape ?? { t, points };
+        const exact = shape ? fingers(shape.points) : here;
         if (!hand.past.length || now.t > hand.past.at(-1).t) {
-          const palm = palmOf(now.points);
-          hand.past.push({ t: now.t, points: now.points, palm, gap: dist(now.points[4], now.points[8]) / palm });
+          hand.past.push({ t: now.t, points: now.points, palm: palmOf(now.points), gap: exact.gap });
         }
         while (hand.past.at(-1).t - hand.past[0].t > PAST_MS) hand.past.shift();
         const wasPinched = hand.pinched;
         grip(hand, t);
-        if (hand.pinched && hand.open === null) hand.shut = { raw: points, gap, bent, t };
+        if (hand.pinched && hand.open === null) hand.shut = exact;
         if (hand.pinched || t < hand.quiet || dt > 120) return;
         // Fingers that open play what they pass, from the last picture in which they were closed.
-        if (wasPinched && hand.shut) before = hand.shut;
+        let after = here;
+        if (wasPinched && hand.shut) [before, after] = [hand.shut, exact];
         // Thumb and index closing in to take hold of something do not play it on the way.
-        const closing = gap < 0.65 && gap < before.gap - 0.05;
+        const closing = after.gap < 0.65 && after.gap < before.gap - 0.05;
         TIPS.forEach((tip, k) => {
-          if ((k < 2 && closing) || (bent[k] && before.bent[k])) return;
-          flick(before.raw[tip], points[tip], t - before.t, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
+          if ((k < 2 && closing) || (after.bent[k] && before.bent[k])) return;
+          flick(before.raw[tip], after.raw[tip], t - before.t, t, { palm: hand.palm, delay: Math.min(delay, MAX_DELAY_MS), marks: hand.marks[k] });
         });
       });
 
@@ -137,22 +140,25 @@
       glide(t);
     }
 
+    // Where the hand was in the picture of time t. With fast tracking a pinch is seen in a picture that is a little old.
+    const pointThen = ({ trace }, t) => (trace.findLast((p) => p.t <= t) ?? trace[0]).point;
+
     // Closing or opening the fingers moves the point between them. This is where it was before they started.
     function settled(hand) {
-      const { trace } = hand;
-      const now = trace.at(-1);
+      const { past, point: now } = hand;
       const way = hand.pinched ? 1 : -1;
-      let i = trace.length - 1;
-      while (i > 0 && now.t - trace[i - 1].t < 250 && (trace[i - 1].gap - trace[i].gap) * way > -0.02) i--;
+      let i = past.length - 1;
+      while (i > 0 && past.at(-1).t - past[i - 1].t < 250 && (past[i - 1].gap - past[i].gap) * way > -0.02) i--;
+      const then = pointThen(hand, past[i].t);
       // A hand on the move means to be where it is now.
-      return dist(trace[i].point, now.point) < 0.7 * hand.palm ? trace[i].point : now.point;
+      return dist(then, now) < 0.7 * hand.palm ? then : now;
     }
 
     function grip(hand, t) {
       const { steady, gap, trace } = hand;
       hand.point = mid(steady[4], steady[8]);
-      trace.push({ t, gap, point: hand.point });
-      while (t - trace[0].t > 350) trace.shift();
+      trace.push({ t, point: hand.point });
+      while (t - trace[0].t > 500) trace.shift();
       const sure = run(describe(hand.past, fit));
       hand.open = sure < UNSURE ? hand.open ?? t : null;
       if (hand.open === null) hand.frozen = null;
@@ -166,7 +172,7 @@
         emit({ type: 'pinch', hand });
         if (!hand.armed) return;
         hand.held = true;
-        to.down(hand.id, hand.point, { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
+        to.down(hand.id, pointThen(hand, hand.past.at(-1).t), { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
       } else {
         // Letting go of something plays nothing. Opening empty fingers may: that is how many people flick.
         if (release(hand, t, settled(hand))) hand.quiet = t + AFTER_PINCH_MS;
@@ -185,7 +191,8 @@
     // Between two camera pictures hands and what they hold keep moving, so 30 camera pictures look like 60.
     function glide(t) {
       for (const hand of hands) {
-        hand.lost = t - hand.seen > GAP_MS;
+        // From when the last answer came: on a phone every answer is about a picture that is this old already.
+        hand.lost = t - hand.seen - hand.late > GAP_MS;
         if (hand.lost) continue;
         // Without a new picture the guess goes back to where the hand was last seen.
         const away = t - hand.seen;

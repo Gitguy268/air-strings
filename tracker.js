@@ -8,7 +8,7 @@
   const PERSON = `${MODELS}/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite`;
 
   // Copied into the worker as text, so it can use nothing from outside itself.
-  function engine(TASKS, HANDS, PERSON) {
+  function engine(TASKS, HANDS, PERSON, only) {
     const SLOW_MS = 40;
     const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
     let make = null;
@@ -44,7 +44,8 @@
         outputConfidenceMasks: true,
         outputCategoryMask: false,
       });
-      used = await make('GPU').catch(() => { tried = true; return make('CPU'); });
+      if (only) tried = true;
+      used = only ? await make(only) : await make('GPU').catch(() => { tried = true; return make('CPU'); });
     }
 
     function look(with_, picture) {
@@ -114,8 +115,8 @@
     return { load, detect };
   }
 
-  function inWorker() {
-    const code = `const { load, detect } = (${engine})(${[TASKS, HANDS, PERSON].map((s) => JSON.stringify(s))});
+  function inWorker(only = '') {
+    const code = `const { load, detect } = (${engine})(${[TASKS, HANDS, PERSON, only].map((s) => JSON.stringify(s))});
       load().then(() => postMessage({ ready: true }), (e) => postMessage({ failed: String(e) }));
       onmessage = ({ data }) => {
         try { postMessage(detect(data.picture, data.person)); } catch (e) { postMessage({ failed: String(e) }); }
@@ -154,10 +155,10 @@
     };
   }
 
-  // Resolves to { place, detect(ImageBitmap, wantPerson) }. One picture at a time.
-  async function createTracker() {
+  // Resolves to { place, detect(ImageBitmap, wantPerson) }. One picture at a time. `only`, 'GPU' or 'CPU', is for speed.html.
+  async function createTracker(only) {
     try {
-      return await inWorker();
+      return await inWorker(only);
     } catch (error) {
       console.warn('Hand tracking runs on the page, not in a worker:', error.message);
       return onPage();

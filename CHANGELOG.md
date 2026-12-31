@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Hand tracking: Fast, an option under More. A small network follows your hands between the answers of MediaPipe, which come late on a phone. Normal stays the default and works as before.
+- Fast plays the strings that you pull and let go, and a practice round with Fast on learns your pinch as exactly as with Normal.
+- No more message about too little light on phones where hand tracking is slow. The page only says so when the picture is really dark.
+- On a slow phone the page no longer thinks between two answers that it lost your hand, so what you can take lights up there too.
+- `?fps` says how long Fast takes and why it stopped, and `speed.html` measures in half a minute what hand tracking costs on your device.
+- Two more recordings of hand points, from a Mac and an iPhone.
 - `record.html` can also save the video, in a file of its own that stays on your device.
 - `record.html` saves on phones too: one button for each file, a smaller video, and it says so when saving did not work.
 - The numbers of `?fps` are no longer hidden behind the buttons.

@@ -176,3 +176,16 @@ test('three pinches teach the page how your pinch looks', () => {
   for (let i = 0; i < 100; i++) last = learn(1 + 0.1 * Math.sin(i));
   assert.equal(last.done, 0);
 });
+
+test('on a slow phone a hand is not lost between two answers, only when they stop', () => {
+  const { createHands } = require('../pointer.js');
+  const { hand, seeded } = require('./hand.js');
+  const hands = createHands({ to: { down() {}, move() {}, up() {} } });
+  // An answer every 84 ms, each about a picture of 156 ms ago, as measured on an iPhone.
+  for (let i = 0; i < 20; i++) {
+    hands.track([hand(seeded(i), { x: 300 + i, y: 300 })], i * 84, 156);
+    for (const later of [0, 40, 83]) { hands.glide(i * 84 + 156 + later); assert.equal(hands.list[0].lost, false); }
+  }
+  hands.glide(19 * 84 + 156 + 200);
+  assert.equal(hands.list[0].lost, true);
+});

@@ -97,3 +97,22 @@ test('with fast tracking the last answer decides about the pinch, and the points
   assert.deepEqual(log.map(([what]) => what), ['down']);
   assert.ok(x > 560); // where the points are, not where the answer was
 });
+
+test('with fast tracking a string that you pinch, pull a little and let go sounds, though the pinch is seen late', () => {
+  const { createAir } = require('../strings.js');
+  const scripted = require('./hand.js');
+  let notes = 0;
+  const air = createAir((e) => { if (e.type === 'play') notes++; });
+  const string = air.add({ x: 400, y: 100 }, { x: 400, y: 500 });
+  // Fingers close on the string at picture 30, pull it 20 px aside at once and open at picture 60.
+  const xOf = (i) => 400 + 4 * Math.min(5, Math.max(0, i - 30));
+  const shut = (i) => i >= 30 && i < 60;
+  const at = (i, gap) => scripted.hand(scripted.seeded(3), { x: xOf(i), y: 300, gap, mid: true, noise: 0 }).points;
+  // 60 pictures per second, an answer about every fifth one that comes five later. The network hardly sees the fingers move.
+  for (let i = 0; i < 90; i++) {
+    const base = Math.max(0, i - i % 5 - 5);
+    air.track([{ side: 'Right', points: at(i, shut(i) ? 0.5 : 0.6), shape: { t: base * 1000 / 60, points: at(base, shut(base) ? 0.05 : 0.9) } }], i * 1000 / 60);
+  }
+  assert.equal(notes, 1);
+  assert.deepEqual([air.strings.length, string.a.x, string.b.x], [1, 400, 400]);
+});

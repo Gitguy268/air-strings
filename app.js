@@ -293,10 +293,11 @@
   let cameraWanted = false;
   let lastTip = 0;
   let awake = null;
-  const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '' };
+  const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '', get: 0 };
   let fast = null; // follows the hands between two answers of the tracker, or null for Normal
   let loadingFast = null;
   const fastMs = []; // how long it took over the last pictures
+  let fastOff = ''; // why it stopped by itself, for ?fps
 
   const stringsHint = () => (mode === 'camera' ? 'Pinch thumb and index finger, pull, and open them: a string. Flick a finger through it to play.'
     : matchMedia('(pointer: coarse)').matches ? 'Swipe across the strings. Put down two fingers to pull a new one.'
@@ -388,6 +389,7 @@
     fast?.close();
     fast = null;
     $('tracking').value = 'normal';
+    fastOff = why;
     tell(`${why} Hand tracking is back to Normal.`);
   }
 
@@ -395,6 +397,7 @@
     if ($('tracking').value !== 'fast') { fast?.close(); fast = null; return; }
     if (fast || loadingFast || mode !== 'camera') return;
     fastMs.length = 0;
+    fastOff = '';
     try {
       loadingFast = script('fast.js').then(() => AirFast.createFast(new URL(`${FILES}models/fast-hands.onnx`, location.href).href, {
         onHands: (found) => onFast?.(found),
@@ -451,7 +454,9 @@
     };
     const whenOf = ({ seen, taken }) => (taken > seen - 200 && taken < seen ? taken : seen);
     async function hurry(at) {
+      const began = performance.now();
       const picture = await shrink(AirFast.LONG);
+      speed.get += (performance.now() - began - speed.get) * 0.1;
       if (stream !== mine || !fast) return picture.close();
       times.set(at.seen, whenOf(at));
       return fast.picture(picture, at.seen);
@@ -530,22 +535,18 @@
 
   // Tells you what to change when the page cannot see your hands well.
   const glance = Object.assign(document.createElement('canvas'), { width: 16, height: 9 }).getContext('2d', { willReadFrequently: true });
-  const sight = { at: 0, pictures: 0, problem: '', since: 0 };
+  const sight = { at: 0, problem: '', since: 0 };
   function checkSight(found, now) {
-    sight.pictures++;
     if (now - sight.at < 1000) return;
-    const rate = sight.pictures / (now - sight.at) * 1000;
-    const steady = now - sight.at < 1500;
-    Object.assign(sight, { at: now, pictures: 0 });
+    sight.at = now;
     glance.drawImage(video, 0, 0, 16, 9);
     const { data } = glance.getImageData(0, 0, 16, 9);
     const light = data.reduce((sum, v, i) => sum + (i % 4 === 3 ? 0 : v), 0) / (16 * 9 * 3);
     const outside = ({ points }) => [0, 5, 17].some((i) => points[i].x < 0 || points[i].x > 1 || points[i].y < 0 || points[i].y > 1);
     const palm = ({ points }) => AirPointer.palmOf(points.map((p) => ({ x: p.x * video.videoWidth, y: p.y * video.videoHeight }))) / Math.max(video.videoWidth, video.videoHeight);
     const problem = light < 45 ? 'It is dark. Turn on a light in front of you.'
-      : steady && rate < 14 ? 'The camera is slow. More light in front of you helps.'
-        : found.some(outside) ? 'Keep your whole hand in the picture.'
-          : found.length && Math.max(...found.map(palm)) < 0.035 ? 'Come a little closer.' : '';
+      : found.some(outside) ? 'Keep your whole hand in the picture.'
+        : found.length && Math.max(...found.map(palm)) < 0.035 ? 'Come a little closer.' : '';
     if (problem !== sight.problem) Object.assign(sight, { problem, since: now });
     // Only when it lasts, so that a hand passing the edge says nothing.
     if (!problem || now - sight.since > 1500) $('sight').textContent = problem;
@@ -1005,7 +1006,8 @@
       `drawing ${Math.round(pace.fps)} fps, ${Math.round(late * 100)}% late, sharpness ${density}`,
       camera && `camera ${camera.width} x ${camera.height}, ${Math.round(camera.frameRate) || '?'} fps`,
       camera && `hands ${Math.round(speed.fps)} per s, ${Math.round(speed.ms)} ms on ${speed.delegate} (${tracker?.place}), ${Math.round(speed.delay)} ms behind`,
-      camera && fast && `fast tracking ${fastMs.length ? Math.round(fastMs.reduce((a, b) => a + b, 0) / fastMs.length * 10) / 10 : '-'} ms`,
+      camera && (fast || fastOff) && `fast tracking ${fastMs.length ? Math.round(fastMs.reduce((a, b) => a + b, 0) / fastMs.length * 10) / 10 : '-'} ms, ${Math.round(speed.get)} ms to get a picture`,
+      camera && fastOff,
     ].filter(Boolean).join('\n');
   }
 

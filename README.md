@@ -141,6 +141,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pong-physics.js` | Ball, spin, net, rackets, rival and referee |
 | `markers.js` | Reads the printed racket, also when it is blurred |
 | `record.html` | Records the points of your hands, and the video if you ask for it, to test all this on real movements |
+| `speed.html` | Shows in half a minute what hand tracking costs on your device |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
 | `scripts/make-sounds.py` | Makes the files in `sounds/` from the original recordings |
@@ -220,6 +221,19 @@ Hands that MediaPipe did not find just before are left out: 8% on the phone and 
 
 Pinches do not get faster. On five people kept out of the training, with the delay of the phone, both ways saw them about 200 ms after the fact, Fast 48 of 130 and Normal 43, each with 15 extra. These people were not asked to pinch, so the numbers only compare the two.
 
+Normal against Fast on two recordings with video of one person, made on 2026-12-31 on a Mac and on an iPhone (Firefox). The hand points are `mac-2.json` and `phone-2.json` in [recordings](recordings/README.md), so the columns for Normal can be repeated with `node --test`. The video is not published, so those for Fast cannot. MediaPipe's answers are the ones it gave during the recording, and the network then ran on the video on a Mac. The three fixes for flicks in Fast were made after seeing these recordings, so its flicks are not a test on new data; before them they were 3 and 6 of 10:
+
+| | Mac, Normal | Mac, Fast | iPhone, Normal | iPhone, Fast |
+| --- | --- | --- | --- | --- |
+| Pinches seen on a tone | 62 of 62 | 62 of 62 | 62 of 62 | 62 of 62 |
+| Pinches that were not asked for, per minute | 4.3 | 4.3 | 6.4 | 5.3 |
+| Drags dropped | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| Took the right spot | 12 of 12 | 12 of 12 | 12 of 12 | 11 of 12 |
+| Flicks that sound | 5 of 10 | 5 of 10 | 10 of 10 | 8 of 10 |
+| Hand positions per second | 30 | 31 | 12 | 59 |
+
+In most of the flicks that stayed silent on the Mac the fingertip stopped just before the line.
+
 With scripted hands that tremble like real tracking (`tests/hands.test.js`):
 
 | | 1.0 | 2.0 |
@@ -232,12 +246,12 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On a real phone only the recorder has run so far, not the modes themselves. Fast hand tracking was tested with videos of other people and in desktop browsers, not on a phone and not yet by playing.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking works in desktop browsers and on recordings, but in a first try on that iPhone it did not keep up, and why is not known yet. The scores for the iPhone above come from its recording, followed on a Mac.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
-- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag.
+- The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.
 - Vanish needs a camera that stands still. After it moves, the room is learned again.
 - A pinch with your fingers pointing straight at the camera is hard to see. Hold your hand a little sideways.

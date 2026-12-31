@@ -15,15 +15,17 @@ const once = (parts) => parts.map((part) => ({ ...part, frames: part.frames.filt
 function read() {
   if (!fs.existsSync(folder)) return [];
   return fs.readdirSync(folder).filter((f) => f.endsWith('.json') && !f.startsWith('.'))
-    .map((name) => ({ name, parts: once(JSON.parse(fs.readFileSync(path.join(folder, name))).parts) }));
+    .map((name) => {
+      const { film, parts } = JSON.parse(fs.readFileSync(path.join(folder, name)));
+      return { name, parts: film === undefined ? once(parts) : parts };
+    });
 }
 
-const handsOf = (part, frame) => frame.hands.map(({ side, points }) => ({
-  side,
-  points: Array.from({ length: 21 }, (_, i) => ({
-    x: part.box.x + (1 - points[i * 2] / 1e4) * part.box.w, y: part.box.y + points[i * 2 + 1] / 1e4 * part.box.h,
-  })),
-}));
+// `shape` is there with fast tracking only: MediaPipe's own answer, which decides the pinch.
+const handsOf = ({ box }, frame) => frame.hands.map(({ side, points, shape }) => {
+  const placed = (list) => Array.from({ length: 21 }, (_, i) => ({ x: box.x + (1 - list[i * 2] / 1e4) * box.w, y: box.y + list[i * 2 + 1] / 1e4 * box.h }));
+  return { side, points: placed(points), shape: shape && { t: shape.t, points: placed(shape.points) } };
+});
 
 // The practice round: three pinches at the start of the recording.
 function learn(parts) {
@@ -31,7 +33,8 @@ function learn(parts) {
   const step = createFit();
   for (const frame of first.frames) {
     const [hand] = handsOf(first, frame);
-    const { fit } = hand ? step(dist(hand.points[4], hand.points[8]) / palmOf(hand.points)) : {};
+    const points = hand && (hand.shape ?? hand).points; // as practice.js does
+    const { fit } = hand ? step(dist(points[4], points[8]) / palmOf(points)) : {};
     if (fit) return fit;
   }
   return undefined;
