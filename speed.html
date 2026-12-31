@@ -36,7 +36,7 @@
   };
 
   async function phase(tracker, way) {
-    const n = { answers: [], get: [], work: [], camera: 0, drawn: 0, failed: '' };
+    const n = { answers: { quick: [], whole: [] }, get: [], work: [], camera: 0, drawn: 0, failed: '' };
     let on = true;
     let busy = 0;
     const fast = way === 'bitmap' ? await AirFast.createFast(new URL('models/fast-hands.onnx', location.href).href, { onHands: ({ ms }) => { busy--; n.work.push(ms); }, onFail: (e) => { n.failed = e.message; } }) : null;
@@ -64,14 +64,16 @@
     const until = performance.now() + PHASE_MS;
     const began = performance.now();
     while (performance.now() < until) {
-      n.answers.push((await tracker.detect(await sized(640), false)).ms);
+      const { ms, wide } = await tracker.detect(await sized(640), false);
+      n.answers[wide ? 'whole' : 'quick'].push(ms);
       await wait(0); // on the page itself nothing else gets a turn otherwise
     }
     const seconds = (performance.now() - began) / 1000;
     on = false;
     fast?.close();
     const rate = (count) => `${Math.round(count / seconds)} per s`;
-    say(`  ${way}: MediaPipe ${middle(n.answers)}, ${rate(n.answers.length)}; camera ${rate(n.camera)}; screen ${rate(n.drawn)}`);
+    const { quick, whole } = n.answers;
+    say(`  ${way}: MediaPipe ${rate(quick.length + whole.length)}, following one hand ${middle(quick)} (${quick.length} times), whole picture ${middle(whole)} (${whole.length} times); camera ${rate(n.camera)}; screen ${rate(n.drawn)}`);
     say(`    small pictures ${rate(n.work.length)}, ${middle(n.get)} to get${fast ? `, ${middle(n.work)} to read` : ''}${n.kind ? `, ${n.kind}` : ''}${n.failed ? `, ${n.failed}` : ''}`);
   }
 

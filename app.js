@@ -1176,8 +1176,8 @@
     const picture = pictureFor(now);
     air.glide(now, picture?.t);
     if (audio) slide();
+    keepPace(now); // before drawing: a change of sharpness empties the canvas
     draw(now, picture);
-    keepPace(now);
     requestAnimationFrame(frame);
   }
 

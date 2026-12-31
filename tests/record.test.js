@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PARTS, READ_MS } = require('../record.js');
 
-test('the prompts of the recorder are in order, fit their part and take about four minutes', () => {
+test('the prompts of the recorder are in order, fit their part and take about six minutes', () => {
   assert.equal(new Set(PARTS.map((p) => p.id)).size, PARTS.length);
   for (const { id, ms, cues = [] } of PARTS) {
     cues.forEach((c, i) => {
@@ -11,5 +11,5 @@ test('the prompts of the recorder are in order, fit their part and take about fo
     });
   }
   const total = PARTS.reduce((s, p) => s + p.ms + READ_MS, 0) / 60000;
-  assert.ok(total > 3 && total < 4.5, `${total} minutes`);
+  assert.ok(total > 5 && total < 6.5, `${total} minutes`);
 });

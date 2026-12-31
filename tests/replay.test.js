@@ -1,13 +1,15 @@
 // Plays the recordings made with record.html through the hand logic and counts what goes right.
 // Without files in recordings/ there is nothing to test. RECORDINGS=/some/folder looks elsewhere.
 // Compare with 3.0: AIR_STRINGS=/path/to/3.0/strings.js. Tune with HALF=first; the second half is for judging.
+// HALF=all judges on whole recordings that nothing was trained or tuned on.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createAir } = require(process.env.AIR_STRINGS ?? '../strings.js');
 const { QUIET, read, handsOf, learn } = require('./recordings.js');
 
 const recordings = read();
-const second = process.env.HALF !== 'first';
+const { HALF = 'second' } = process.env;
+const mine = (at, whole) => HALF === 'all' || at >= whole / 2 === (HALF === 'second');
 // The ring in record.html fills up to the tone, so people pinch before it: on the phone often half a second.
 const EARLY = Number(process.env.EARLY ?? 700);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -24,7 +26,7 @@ function flicks(part, fit) {
   const before = JSON.stringify([string.a, string.b]);
   for (const frame of part.frames) { ({ t } = frame); air.track(handsOf({ ...part, box }, frame), t, frame.late); }
   air.forgetHands?.(t); // the recording may stop in the middle of a pull
-  const cues = part.cues.filter((c, i, all) => (second ? i >= all.length / 2 : i < all.length / 2));
+  const cues = part.cues.filter((c, i, all) => mine(i, all.length));
   return {
     asked: cues.length, sounded: cues.filter((c) => plays.some((p) => p > c.t - 350 && p < c.t + 650)).length,
     same: air.strings.length === 1 && JSON.stringify([air.strings[0].a, air.strings[0].b]) === before,
@@ -59,11 +61,9 @@ function score(parts) {
     if (part.id === 'flick') continue;
     const log = replay(part, fit);
     const downs = log.filter((e) => e.type === 'down');
-    const mine = (i, n) => (second ? i >= n / 2 : i < n / 2);
     if (QUIET.includes(part.id)) {
-      const half = part.ms / 2;
-      const count = downs.filter((e) => e.t < part.ms && (second ? e.t >= half : e.t < half)).length;
-      sum.minutes += half / 60000;
+      const count = downs.filter((e) => e.t < part.ms && mine(e.t, part.ms)).length;
+      sum.minutes += part.ms / (HALF === 'all' ? 60000 : 120000);
       sum.wrong += count;
       if (count) missed[part.id] = count;
       continue;
@@ -97,7 +97,7 @@ test('recorded hands', { skip: recordings.length ? false : 'no recordings' }, as
       const share = (a, b) => `${a} of ${b}`;
       d.diagnostic(`pinches on cue ${share(s.seen, s.cues)}; pinches without one ${(s.wrong / s.minutes).toFixed(1)} per minute; drags dropped ${share(s.dropped, s.drags)}; right spot ${share(s.right, s.aims)}; flicks that sound ${share(s.flick.sounded, s.flick.asked)}, string ${s.flick.same ? 'stays' : 'MOVED'}`);
       d.diagnostic(`where it went wrong ${JSON.stringify(s.missed)}, learned ${JSON.stringify(s.fit)}`);
-      if (process.env.AIR_STRINGS || !second) return;
+      if (process.env.AIR_STRINGS || HALF !== 'second') return;
       // What 4.0 reaches, so that it cannot get worse unseen. The goals are 98%, 1 a minute, no drops and 95%.
       assert.ok(s.seen >= 0.96 * s.cues);
       assert.ok(s.wrong <= (name === 'phone-2.json' ? 7 : 5) * s.minutes);
