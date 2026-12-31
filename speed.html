@@ -39,7 +39,7 @@
     const n = { answers: { quick: [], whole: [] }, get: [], work: [], camera: 0, drawn: 0, failed: '' };
     let on = true;
     let busy = 0;
-    const fast = way === 'bitmap' ? await AirFast.createFast(new URL('models/fast-hands.onnx', location.href).href, { onHands: ({ ms }) => { busy--; n.work.push(ms); }, onFail: (e) => { n.failed = e.message; } }) : null;
+    const fast = way === 'bitmap' ? await AirFast.createFast(...['fast-hands', 'touch'].map((name) => new URL(`models/${name}.onnx`, location.href).href), { onHands: ({ ms }) => { busy--; n.work.push(ms); }, onFail: (e) => { n.failed = e.message; } }) : null;
     async function get() {
       const began = performance.now();
       busy++;

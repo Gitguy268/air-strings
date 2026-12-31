@@ -185,7 +185,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `pinch.js`, `pinch-net.js` | The small network that recognises a pinch, and its weights |
 | `practice.js` | The practice round |
 | `tracker.js` | Finds hands, in a worker so that drawing never waits for it |
-| `fast.js`, `models/fast-hands.onnx` | Fast hand tracking and its network. Loads after the camera has started |
+| `fast.js`, `models/fast-hands.onnx`, `models/touch.onnx` | Fast hand tracking: one network follows the hands, the other sees whether the fingertips touch. Loads after the camera has started |
 | `song.js`, `models/beats.onnx` | Finds the beats of your song and picks the piece that a flick plays. Loads when you choose a song |
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
@@ -203,6 +203,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `speed.html` | Shows in half a minute what hand tracking costs on your device |
 | `scripts/train-pinch.js` | Trains that network on your own recordings, without packages, in a few seconds |
 | `scripts/prepare-fast.py`, `train-fast.py`, `export-fast.py` | Make the network of Fast hand tracking from the IPN Hand videos |
+| `scripts/prepare-touch.py`, `label-touch.js`, `train-touch.py`, `export-touch.py` | Make the network that sees whether the fingertips touch |
 | `scripts/export-beats.py` | Makes `models/beats.onnx` from the small network of Beat This! |
 | `scripts/make-scans.py`, `list-scans.py` | Make the small scans of midair-scans and the list of open datasets |
 | `scripts/make-clips.py` | Makes the clips of Time from the original videos |
@@ -219,6 +220,8 @@ Whether you pinch is decided by a network of 529 numbers. It looks at the gap be
 With Fast hand tracking, a network of 226,365 numbers gets two small grey pictures: your hand in the last picture that MediaPipe answered, and your hand now. It says how far each of the 21 points moved and how sure it is about that. An answer that comes late is followed through all pictures since then, so mistakes do not pile up. MediaPipe's own answers still decide whether you pinch and which moment of a video Time shows, because they have the fingers more exact. The network runs in [ONNX Runtime Web](https://onnxruntime.ai) on the processor, so that it does not wait for MediaPipe on the graphics chip.
 
 The network learned from [IPN Hand](https://gibranbenitez.github.io/IPN_Hand/): 148 videos of 37 people at a webcam, with hand points corrected by people. The idea of following points through video comes from [tapnet](https://github.com/google-deepmind/tapnet). Its newest model, TAPNext++, is too large for this page and was no help as a teacher: on ten short clips of fast hands its fingertips were typically 0.58 palms off, those of MediaPipe 0.15.
+
+A second network of 105,777 numbers decides whether thumb and index finger touch. It does not look at points but at the fingertips themselves: three small grey pictures around them, from now, 60 ms ago and 120 ms ago. The points that MediaPipe gives are often too far apart in a pinch, or too close in a loose hand, and the picture shows the difference. It learned from photos of [HaGRID](https://github.com/hukenovs/hagrid) (the OK sign touches, other signs do not), from moving hands in IPN Hand, and from two private videos of the maker. Only its own model file has another licence, CC BY-SA 4.0, because of HaGRID. Normal hand tracking does not use it.
 
 Closing your fingers moves the point between them, so a pinch counts where you aimed just before, and letting go counts where you were before your fingers opened. A hand has to be in view for a moment, and open, before it can take anything.
 
@@ -317,6 +320,18 @@ Normal against Fast on two recordings with video of one person, made on 2026-12-
 
 After 4.0 one of these four recordings has one flick more that sounds. The other numbers are the same.
 
+The network that sees touch, on the same two videos. It learned from half of them, and its settings were chosen on all of them, so the first column of each pair is too good to trust. The second is the same network trained without this person, which is closer to what a stranger gets:
+
+| | Mac | Mac, stranger | iPhone | iPhone, stranger |
+| --- | --- | --- | --- | --- |
+| Pinches seen on a tone | 62 of 62 | 61 of 62 | 62 of 62 | 59 of 62 |
+| Pinches that were not asked for, per minute | 0 | 2.1 | 0 | 1.1 |
+| Drags dropped | 0 of 6 | 2 of 6 | 0 of 6 | 0 of 6 |
+| Took the right spot | 12 of 12 | 11 of 11 | 11 of 12 | 11 of 11 |
+| Flicks that sound | 4 of 10 | 4 of 10 | 9 of 10 | 9 of 10 |
+
+A test on new recordings still has to be done.
+
 How far the dots are from the fingertips, in widths of a palm, in a screen recording of 38 seconds of one person playing on an iPhone. It was played back on a Mac with the delay of the phone. The time for one hand on the phone is an estimate from the Mac, not a measurement, and the video is not published. "Quick" is faster than four palms per second:
 
 | Median | Before | Now | In step |
@@ -380,4 +395,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 The idea and look come from [a video by yurii17k](https://www.instagram.com/reel/DhhuCjoB6ds/). This is an independent version with its own code. The other modes started from videos by [elivtley](https://www.instagram.com/reel/Dgumwtuposv/), [ciakk_kiim](https://www.instagram.com/reel/Db-CWglpfpr/), [lilian.chiuuu](https://www.instagram.com/reel/Df83WTfBx9T/), [royrodenhaeuser](https://www.instagram.com/reel/Dgi1c_zNg89/), [decayingsun](https://www.instagram.com/reel/DhPjac0ozDm/), [kopacreative.lv](https://www.instagram.com/reel/DaxgD2kIUt1/) and AliAgabalayev ([Vanish](https://www.instagram.com/reel/DhN8UqqJAio/), [table tennis](https://www.instagram.com/reel/Dhdbz5Upw4C/)). Third-party licences are in [NOTICE](NOTICE).
 
-[MIT](LICENSE) © Lucas Van De Weerd
+[MIT](LICENSE) © Lucas Van De Weerd, except `models/touch.onnx`, which is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [NOTICE](NOTICE).

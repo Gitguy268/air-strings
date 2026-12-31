@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fast hand tracking now looks at your fingertips to see whether they touch, instead of only measuring between two points. In the recordings that leaves no pinches that you did not make, but these were also used to make it.
+- A quick pinch on a string plucks it, also when you do not pull.
 - On a slow device the picture no longer goes blank for a moment when the page lowers its sharpness.
 - If the graphics chip never answers, hand tracking now goes on on the processor. It waited forever before.
 - `record.html` takes about six minutes: more time without pinching, more flicks, and a new part in which you hit a drum in the air.

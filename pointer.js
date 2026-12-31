@@ -9,6 +9,10 @@
   // How sure the network in pinch.js must be to press, and how unsure to let go.
   const SURE = 0.8;
   const UNSURE = 0.3;
+  // With fast tracking a second network looks at the fingertips themselves. Above `on` in `count` pictures in a row it presses, and
+  // so does `both` when the first network is SURE. Under `off` it lets go, or under `gone` while the first network still sees closed
+  // fingers. A flick starts from the last picture above `shut`.
+  const TOUCH = { on: 0.95, count: 2, both: 0.5, off: 0.4, gone: 0.1, shut: 0.8 };
   const OPEN_MS = 70;
   const WIDE = 0.8;
   // Speeds are for a palm of 100, so a hand close to the camera behaves the same as one further away.
@@ -80,9 +84,10 @@
     // One camera picture: up to two hands, each { points: 21 in MediaPipe order, side }, seen at time t.
     // `delay` is how many ms ago that was. With fast tracking a hand also has `shape`: { t, points }, the tracker's own last
     // answer. Where the hand is comes from the points, and whether it pinches from the shape, which has the fingers more exact.
+    // `touch`, how likely it is that thumb and index touch, was seen in the picture of time t itself and goes before both.
     function track(found, t, delay = 0) {
       const match = pair(found, t);
-      found.forEach(({ points, side, world, shape }, i) => {
+      found.forEach(({ points, side, world, shape, touch }, i) => {
         const palmNow = palmOf(points);
         const fingers = (h) => ({ raw: h, gap: dist(h[4], h[8]) / palmOf(h), bent: TIPS.map((tip) => curled(h, tip)), t });
         const here = fingers(points);
@@ -92,7 +97,7 @@
         if (!hand) {
           hand = {
             id: nextId++, side, world, seen: t, late: delay, since: t, palm: palmNow, raw: points, points, gap, bent, steady: still(), marks: TIPS.map(() => new WeakMap()), strokes: new WeakMap(),
-            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], trail: [{ t, points }], past: [{ t, points, palm: palmNow, gap }], point: mid(points[4], points[8]),
+            pinched: gap < fit.off, armed: false, held: false, frozen: null, open: null, shut: null, quiet: 0, trace: [], trail: [{ t, points }], past: [{ t, points, palm: palmNow, gap }], fresh: [{ t, gap }], firm: 0, point: mid(points[4], points[8]),
           };
           hands.push(hand);
           emit({ type: 'new-hand', hand });
@@ -110,22 +115,27 @@
           hand.steady = still();
           hand.trace = [];
           hand.past = [];
+          hand.fresh = [];
         } else {
           hand.steady.forEach((p, k) => follow(p, points[k], dt / 1000, hand.palm));
         }
-        Object.assign(hand, { raw: points, world, seen: t, gap, bent });
+        Object.assign(hand, { raw: points, world, seen: t, gap, bent, touch });
         hand.late = delay;
         const now = shape ?? { t, points };
-        const exact = shape ? fingers(shape.points) : here;
+        const last = shape ? fingers(shape.points) : here;
+        const exact = touch === undefined ? last : here;
         if (!hand.past.length || now.t > hand.past.at(-1).t) {
-          hand.past.push({ t: now.t, points: now.points, palm: palmOf(now.points), gap: exact.gap });
+          hand.past.push({ t: now.t, points: now.points, palm: palmOf(now.points), gap: last.gap });
         }
         while (hand.past.at(-1).t - hand.past[0].t > PAST_MS) hand.past.shift();
+        hand.fresh.push({ t, gap });
+        while (t - hand.fresh[0].t > PAST_MS) hand.fresh.shift();
         hand.trail.push({ t, points });
         while (t - hand.trail[0].t > 500) hand.trail.shift();
         const wasPinched = hand.pinched;
         grip(hand, t);
-        if (hand.pinched && hand.open === null) hand.shut = exact;
+        if (!wasPinched && hand.pinched) hand.shut = null;
+        if (hand.pinched && (touch === undefined ? hand.open === null : touch > TOUCH.shut || !hand.shut)) hand.shut = exact;
         if (hand.pinched || t < hand.quiet || dt > 120) return;
         // Fingers that open play what they pass, from the last picture in which they were closed.
         let after = here;
@@ -152,7 +162,8 @@
 
     // Closing or opening the fingers moves the point between them. This is where it was before they started.
     function settled(hand) {
-      const { past, point: now } = hand;
+      const { point: now } = hand;
+      const past = hand.touch === undefined ? hand.past : hand.fresh;
       const way = hand.pinched ? 1 : -1;
       let i = past.length - 1;
       while (i > 0 && past.at(-1).t - past[i - 1].t < 250 && (past[i - 1].gap - past[i].gap) * way > -0.02) i--;
@@ -162,16 +173,18 @@
     }
 
     function grip(hand, t) {
-      const { steady, gap, trace } = hand;
+      const { steady, gap, trace, touch } = hand;
       hand.point = mid(steady[4], steady[8]);
       trace.push({ t, point: hand.point });
       while (t - trace[0].t > 500) trace.shift();
-      const sure = run(describe(hand.past, fit));
-      hand.open = sure < UNSURE ? hand.open ?? t : null;
+      const shape = run(describe(hand.past, fit));
+      if (touch !== undefined) hand.firm = touch > TOUCH.on ? hand.firm + 1 : 0;
+      const pressed = touch === undefined ? shape > SURE : hand.firm >= TOUCH.count || (shape > SURE && touch > TOUCH.both);
+      hand.open = (touch === undefined ? shape < UNSURE : touch < (shape > SURE ? TOUCH.gone : TOUCH.off)) ? hand.open ?? t : null;
       if (hand.open === null) hand.frozen = null;
       // Letting go takes a second picture, and a moment unless the fingers are wide open: a wrong picture must not drop anything.
       const open = hand.open !== null && t > hand.open && (t - hand.open >= OPEN_MS || gap > WIDE);
-      const pinched = hand.pinched ? !open : sure > SURE;
+      const pinched = hand.pinched ? !open : pressed;
       if (!pinched && !hand.pinched) hand.armed ||= t - hand.since >= SURE_MS;
       if (pinched === hand.pinched) return;
       hand.pinched = pinched;
@@ -179,7 +192,7 @@
         emit({ type: 'pinch', hand });
         if (!hand.armed) return;
         hand.held = true;
-        to.down(hand.id, pointThen(hand, hand.past.at(-1).t), { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
+        to.down(hand.id, pointThen(hand, touch === undefined ? hand.past.at(-1).t : t), { aim: settled(hand), reach: reachOf(hand.palm), hand, t });
       } else {
         // Letting go of something plays nothing. Opening empty fingers may: that is how many people flick.
         if (release(hand, t, settled(hand))) hand.quiet = t + AFTER_PINCH_MS;
