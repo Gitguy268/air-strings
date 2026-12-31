@@ -374,7 +374,17 @@ The network that sees touch, on the same two videos. It learned from half of the
 | Took the right spot | 12 of 12 | 11 of 11 | 11 of 12 | 11 of 11 |
 | Flicks that sound | 4 of 10 | 4 of 10 | 9 of 10 | 9 of 10 |
 
-A test on new recordings still has to be done.
+Then the test on a new recording of the same person on the Mac, made after everything above was fixed, and used once. Pinches that were not asked for are counted over 2.1 minutes of resting, talking, waving and other movements:
+
+| | Live before | With touch |
+| --- | --- | --- |
+| Pinches seen on a tone | 62 of 62 | 61 of 62 |
+| Pinches that were not asked for, per minute | 6.3 | 0 |
+| Drags dropped | 2 of 6 | 2 of 6 |
+| Took the right spot | 11 of 12 | 10 of 11 |
+| Flicks that sound | 11 of 16 | 14 of 16 |
+
+There is no new recording on a phone yet, and none of somebody else.
 
 How far the dots are from the fingertips, in widths of a palm, in a screen recording of 38 seconds of one person playing on an iPhone. It was played back on a Mac with the delay of the phone. The time for one hand on the phone is an estimate from the Mac, not a measurement, and the video is not published. "Quick" is faster than four palms per second:
 
