@@ -63,7 +63,10 @@
     requestAnimationFrame(function next() { if (!on) return; n.drawn++; requestAnimationFrame(next); });
     const until = performance.now() + PHASE_MS;
     const began = performance.now();
-    while (performance.now() < until) n.answers.push((await tracker.detect(await sized(640), false)).ms);
+    while (performance.now() < until) {
+      n.answers.push((await tracker.detect(await sized(640), false)).ms);
+      await wait(0); // on the page itself nothing else gets a turn otherwise
+    }
     const seconds = (performance.now() - began) / 1000;
     on = false;
     fast?.close();
