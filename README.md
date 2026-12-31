@@ -83,7 +83,7 @@ The scans are for looking, not for diagnosis.
 
 ### Rain
 
-Rain, snow or sparks fall through your room and land on you and your furniture. Pinch and hold to gather them, open your hand to let them burst. The first time it downloads a network of 19 MB that sees how far away things are. In browsers that cannot run it, the drops land only on you. This mode needs a camera.
+Rain, snow or sparks fall through your room and land on you and your furniture. Fire is the one from the game DOOM (1993): it burns on the floor and along the upper edge of whatever the camera sees, you included. Pinch and hold to gather them, open your hand to let them burst. The first time it downloads a network of 19 MB that sees how far away things are. In browsers that cannot run it, the drops land only on you. This mode needs a camera.
 
 The snow in the picture above settles on a photo of a living room, with the real page and scripted hands.
 
@@ -237,7 +237,7 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
 | `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
-| `depth.js` | Sees how far away things are, for Rain |
+| `depth.js`, `fire.js` | Sees how far away things are; the fire of DOOM. Both for Rain |
 | `hands.js` | Draws the styles of hands |
 | `clips.js`, `clips/` | Turns the gap between your fingers into a moment; the videos of Time, their makers and licences |
 | `scans/` | The picked scans with their source and licence, and the list of open datasets |
@@ -409,7 +409,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - The flat hand in Scans was tested with scripted hands and on recorded hand points, not yet with a real hand in front of a scan. A hand seen exactly from the side is hard for MediaPipe, so the cut may tremble there. You can also pinch the edge of the cut, or pick a straight view, where only moving up and down counts.
 - Scans and Rain have not been tried on a real phone yet. Phones skip scans over 25 MB.
 - Time and the styles of hands were tested with scripted hands and recorded hand points, not yet with a real hand or on a real phone. A style is drawn flat over your hand, so it fits less well when you turn your hand sideways.
-- In Rain things close behind each other look like one thing, and drops follow a quick movement a little late.
+- In Rain things close behind each other look like one thing, and drops and flames follow a quick movement a little late.
 - The pinch was trained and tested on recordings of one person. The other controls were tested with scripted hands in every mode, and nobody has tried a real printed racket yet.
 - The goals for 4.0 were 98% of pinches seen, at most one false pinch a minute and no dropped drags. The Mac recording meets the last two. The phone recording has about four false pinches a minute, all while talking with the hands, and one dropped drag. In the newer recordings all pinches were seen and no drag was dropped, but there were four to six false pinches a minute.
 - The phone in the test saw about 12 pictures of the hand per second, each about 0.15 seconds late, so everything follows a little behind there.

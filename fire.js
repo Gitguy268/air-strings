@@ -17,7 +17,9 @@
       // One step up. `wind` is how many cells it leans to the right.
       step(wind = 0) {
         for (let y = 0; y < height; y++) {
-          for (let x = 0; x < width; x++) {
+          const back = random() < 0.5; // two cells can go to one place and the last wins: always in one order, it leans
+          for (let k = 0; k < width; k++) {
+            const x = back ? width - 1 - k : k;
             const i = y * width + x;
             // Not all of it at the same time, so that it flickers.
             if (fuel[i] > heat[i] && random() < 0.75) heat[i] = fuel[i];

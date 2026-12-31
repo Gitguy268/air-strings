@@ -66,6 +66,8 @@ Third-party parts keep their own licences:
 - 3d-pong by Ali Agabalazade, https://github.com/AliAgabalayev/3d-pong at commit 5cf525d: MIT, full text below.
   pong-physics.js is a port of its physics, rival, rules and aiming help, markers.js follows its marker strip, and
   print/markers.pdf is copied unchanged.
+- doom-fire-algorithm by Filipe Deschamps, https://github.com/filipedeschamps/doom-fire-algorithm: MIT, Copyright (c) 2019
+  Filipe Deschamps, with the same terms as the 3d-pong licence below. fire.js follows its algorithm and uses its colours.
 - js-aruco2 (vendor/js-aruco2) by Damiano Falcioni and Juan Mellado,
   https://github.com/damianofalcioni/js-aruco2 at commit 0491d5d: MIT, with parts from ArUco and OpenCV (BSD), see
   vendor/js-aruco2/LICENSE.txt.

@@ -38,7 +38,7 @@ test('it stands straight without wind, leans with it, and never comes back in on
     }
     return sum / weight;
   };
-  assert.ok(Math.abs(lean(0)) < 1.5, `leans ${lean(0)}`);
+  assert.ok(Math.abs(lean(0)) < 0.8, `leans ${lean(0)}`);
   assert.ok(lean(0.6) > 3 && lean(-0.6) < -3);
   const fire = createFire(40, 40, seeded(4));
   for (let i = 0; i < 40; i++) { fire.light(38, 38, 1); fire.step(1); }

@@ -17,7 +17,7 @@
 - Drums (#drums): six drums and cymbals in the air, a stick in each hand. sticks.js predicts the hit, because a camera is late.
 - Pottery (#pottery): clay on a turning wheel, shaped with hands, mouse or touch. The form plays as music and saves as a closed STL.
 - Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.
-- Rain (#rain): rain, snow or sparks that land on you and your furniture. Depth Anything V2 Small finds what is near.
+- Rain (#rain): rain, snow or sparks that land on you and your furniture, or the fire of DOOM that burns on them. Depth Anything V2 Small finds what is near.
 - Time (#time): the gap between thumb and index finger is the moment of a video, so a pinch runs time back. Ten public domain or CC BY videos.
 - Hand styles (More, Hands): exoskeleton, X-ray, neon, cartoon glove, hologram, fire, dots, lines or only a ring.
 - Panes (#panes): panes in the air show the camera as thermal, hatching, halftone, characters, glass, glow or a second ago.

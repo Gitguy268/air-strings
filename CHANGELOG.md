@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fire, a new effect in Rain: the fire of DOOM burns on the floor and on you. Pinch and hold for a ball of fire, open your hand and it bursts.
 - `speed.html` no longer runs out of memory halfway on an iPhone.
 
 ## 6.0.0 (2026-12-31)
