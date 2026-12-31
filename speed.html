@@ -35,16 +35,24 @@
     return createImageBitmap(video, { resizeWidth: Math.round(video.videoWidth * k), resizeHeight: Math.round(video.videoHeight * k) });
   };
 
+  // One network for all rounds: a phone has no memory left for a second one. `round` is what gets its answers now.
+  let round = null;
+  let network = null;
+  const load = () => (network ??= AirFast.createFast(new URL('models/fast-hands.onnx', location.href).href, { onHands: ({ ms }) => round?.read(ms), onFail: (e) => round?.fail(e) })
+    .catch((e) => { say(`  fast tracking did not load: ${e.message || e}`); return null; }));
+
   async function phase(tracker, way) {
     const n = { answers: { quick: [], whole: [] }, get: [], work: [], camera: 0, drawn: 0, failed: '' };
     let on = true;
     let busy = 0;
-    const fast = way === 'bitmap' ? await AirFast.createFast(new URL('models/fast-hands.onnx', location.href).href, { onHands: ({ ms }) => { busy--; n.work.push(ms); }, onFail: (e) => { n.failed = e.message; } }) : null;
+    const fast = way === 'bitmap' ? await load() : null;
+    round = { read(ms) { busy--; n.work.push(ms); }, fail(e) { n.failed = e.message; } };
     async function get() {
       const began = performance.now();
       busy++;
       try {
-        if (fast) {
+        if (way === 'bitmap') {
+          if (!fast) return;
           const picture = await sized(AirFast.LONG);
           n.get.push(performance.now() - began);
           fast.picture(picture, began);
@@ -70,7 +78,7 @@
     }
     const seconds = (performance.now() - began) / 1000;
     on = false;
-    fast?.close();
+    round = null;
     const rate = (count) => `${Math.round(count / seconds)} per s`;
     const { quick, whole } = n.answers;
     say(`  ${way}: MediaPipe ${rate(quick.length + whole.length)}, following one hand ${middle(quick)} (${quick.length} times), whole picture ${middle(whole)} (${whole.length} times); camera ${rate(n.camera)}; screen ${rate(n.drawn)}`);
@@ -89,6 +97,7 @@
         for (let i = 0; i < 10; i++) await tracker.detect(await sized(640), false); // the first pictures are slow
         say(`MediaPipe on the ${chip} (${tracker.place})`);
         for (const way of ['bitmap', 'frame']) { await phase(tracker, way); await wait(300); }
+        tracker.close?.(); // the next one needs its memory
       }
       say('Done. Take a screenshot of this page.');
     } catch (e) {
