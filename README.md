@@ -246,7 +246,7 @@ Add `?fps` to the address to see the numbers on your own device.
 
 ## Limits
 
-- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking works in desktop browsers and on recordings, but in a first try on that iPhone it did not keep up, and why is not known yet. The scores for the iPhone above come from its recording, followed on a Mac.
+- On an iPhone (Firefox) Strings draws 60 times per second with Normal hand tracking, and MediaPipe takes 71 ms for each answer, so the hands are about 96 ms behind. Fast hand tracking works in desktop browsers and on recordings, but in a first try on that iPhone it did not keep up. MediaPipe did not run in the background in that browser and held up the rest. That is solved, but not yet tried on the phone again. The scores for the iPhone above come from its recording, followed on a Mac.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.

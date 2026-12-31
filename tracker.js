@@ -22,6 +22,10 @@
     let seen = false;
     let clock = 0;
 
+    // MediaPipe reads the name of the browser to see if it can draw in a worker, and gets that wrong for Firefox on an iPhone.
+    // With a canvas of our own it does not look.
+    const canvas = () => (typeof document === 'undefined' ? { canvas: new OffscreenCanvas(1, 1) } : {});
+
     async function load() {
       const { FilesetResolver, HandLandmarker, ImageSegmenter } = await import(`${TASKS}/vision_bundle.mjs`);
       const files = await FilesetResolver.forVisionTasks(`${TASKS}/wasm`);
@@ -30,6 +34,7 @@
         times: [],
         found: 0,
         landmarker: await HandLandmarker.createFromOptions(files, {
+          ...canvas(),
           baseOptions: { modelAssetPath: HANDS, delegate },
           runningMode: 'VIDEO',
           numHands: 2,
@@ -39,6 +44,7 @@
         }),
       });
       makeSegmenter = (delegate) => ImageSegmenter.createFromOptions(files, {
+        ...canvas(),
         baseOptions: { modelAssetPath: PERSON, delegate },
         runningMode: 'VIDEO',
         outputConfidenceMasks: true,
@@ -144,11 +150,11 @@
     }), (error) => { worker.terminate(); throw error; });
   }
 
-  async function onPage() {
-    const { load, detect } = engine(TASKS, HANDS, PERSON);
+  async function onPage(only, why) {
+    const { load, detect } = engine(TASKS, HANDS, PERSON, only);
     await load();
     return {
-      place: 'page',
+      place: `page: ${why}`,
       async detect(picture, person) {
         try { return detect(picture, person); } finally { picture.close(); }
       },
@@ -161,7 +167,7 @@
       return await inWorker(only);
     } catch (error) {
       console.warn('Hand tracking runs on the page, not in a worker:', error.message);
-      return onPage();
+      return onPage(only, error.message);
     }
   }
 

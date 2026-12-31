@@ -293,7 +293,7 @@
   let cameraWanted = false;
   let lastTip = 0;
   let awake = null;
-  const speed = { fps: 0, ms: 0, at: 0, delay: 0, delegate: '', get: 0 };
+  const speed = { fps: 0, gap: 100, ms: 0, at: 0, delay: 0, delegate: '', get: 0 };
   let fast = null; // follows the hands between two answers of the tracker, or null for Normal
   let loadingFast = null;
   const fastMs = []; // how long it took over the last pictures
@@ -512,7 +512,8 @@
 
   function followHands(found, seen, taken) {
     const now = performance.now();
-    if (speed.at) speed.fps += (1000 / (now - speed.at || 1) - speed.fps) * 0.1;
+    if (speed.at) speed.gap += (Math.min(1000, now - speed.at) - speed.gap) * 0.05;
+    speed.fps = 1000 / speed.gap;
     speed.at = now;
     speed.delay += (now - taken - speed.delay) * 0.1;
 
