@@ -111,7 +111,14 @@
     return corners.sort((p, q) => around(p) - around(q));
   }
 
-  const api = { dot, unit, apply, back, times, turn, angle, isFlat, createKnife, snap, outline, DEGREE };
+  // Ways to look straight at a layer: the scan's x runs to the right of the body, y to its front and z up. The last row faces you.
+  const VIEWS = {
+    top: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    front: [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    side: [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+  };
+
+  const api = { VIEWS, dot, unit, apply, back, times, turn, angle, isFlat, createKnife, snap, outline, DEGREE };
   if (typeof module !== 'undefined') module.exports = api;
   else root.AirKnife = api;
 })(globalThis);

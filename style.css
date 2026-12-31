@@ -154,7 +154,8 @@ body:not([data-game=strings]) :is(#harp, #song-file, #way, #song-again, #song-pa
   border-end-end-radius: var(--corner);
 }
 #own { display: contents; }
-body[data-mode=start] #tools { display: none; }
+body[data-mode=start] :is(#tools, #depth) { display: none; }
+#depth { position: fixed; top: 50%; right: max(0.3rem, env(safe-area-inset-right)); width: 44px; height: min(46vh, 24rem); margin: 0; translate: 0 -50%; writing-mode: vertical-lr; accent-color: var(--focus); touch-action: none; }
 /* Buttons that you press with a hand in the air need to be larger, and to show that the hand has found them. */
 body[data-mode=camera] #tools :is(button, select) { min-height: 60px; font-size: 1.15rem; }
 :is(#tools, #controls) :is(button, select, input).near { outline: 4px solid #ffd866; outline-offset: 2px; }

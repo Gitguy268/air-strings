@@ -55,9 +55,13 @@ Pick a mode on the start page or in the bar. Every mode uses the sound and scale
 
 MRI scans hang in the air, and you look inside. The list has 45 of them: heads, a brain scanned at 0.1 mm, spines, bellies, arteries, and animals from a hagfish to a hornbill. They are kept in [midair-scans](https://github.com/Gitguy268/midair-scans).
 
+"View" turns the scan so that its layers face you: from the top, the front or the side. Going down then takes you deeper and going up takes you back, with a flat hand, a pinch, the mouse, a finger or the arrow keys. The slider on the right does the same and works in every view.
+
+In 3D you hold and cut the scan as you like:
+
 | | Hands | Mouse | Touch | Keys |
 | --- | --- | --- | --- | --- |
-| Cut | Hold a hand flat. The cut follows your palm and stays when you take your hand away | Scroll. Shift and drag to tilt | Drag the edge of the cut | `[` and `]` |
+| Cut | Hold a hand flat. The cut follows your palm and stays when you take your hand away | Scroll. Shift and drag to tilt | The slider, or drag the edge of the cut | `[` and `]` |
 | Turn | Pinch and move | Drag | One finger | Arrows |
 | Size | Pinch with both hands | Cmd/Ctrl and scroll | Two fingers | `+` and `-` |
 
@@ -355,7 +359,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.
 - At most two hands.
-- The flat hand in Scans was tested with scripted hands and on recorded hand points, not yet with a real hand in front of a scan. A hand seen exactly from the side is hard for MediaPipe, so the cut may tremble there. You can also pinch the edge of the cut.
+- The flat hand in Scans was tested with scripted hands and on recorded hand points, not yet with a real hand in front of a scan. A hand seen exactly from the side is hard for MediaPipe, so the cut may tremble there. You can also pinch the edge of the cut, or pick a straight view, where only moving up and down counts.
 - Scans and Rain have not been tried on a real phone yet. Phones skip scans over 25 MB.
 - Time and the styles of hands were tested with scripted hands and recorded hand points, not yet with a real hand or on a real phone. A style is drawn flat over your hand, so it fits less well when you turn your hand sideways.
 - In Rain things close behind each other look like one thing, and drops follow a quick movement a little late.
