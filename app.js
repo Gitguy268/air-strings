@@ -1363,6 +1363,7 @@
     time: { files: ['clips.js', 'modes/time.js'] },
     drums: { files: ['sticks.js', 'modes/drums.js'] },
     pottery: { files: ['clay.js', 'modes/pottery.js'] },
+    planets: { files: ['gl.js', 'orbits.js', 'crash.js', 'modes/planets.js'] },
   };
   globalThis.AirModes = {};
   const THREE_JS = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js';

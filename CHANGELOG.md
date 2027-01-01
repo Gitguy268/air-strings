@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Planets, a new mode: take the planets of our solar system in your hands, throw them and let them hit each other. Every crash is worked out on your graphics chip with gravity, pressure and heat, so the maps tear, rock melts and a new world is left.
 - Fast hand tracking now looks at your fingertips to see whether they touch, instead of only measuring between two points. In four recordings of one person that leaves zero to one pinch a minute that nobody made. It was four to six.
 - A quick pinch on a string plucks it, also when you do not pull.
 - Fire, a new effect in Rain: the fire of DOOM burns on the floor and on you. Pinch and hold for a ball of fire, open your hand and it bursts.
