@@ -23,6 +23,8 @@ Third-party parts keep their own licences:
 - The face landmarker model by Google: Apache-2.0. Loaded by Grills from storage.googleapis.com. Not included here.
 - ONNX Runtime Web 1.31.1 by Microsoft: MIT. Loaded from cdn.jsdelivr.net by Fast hand tracking and when you pick Rain or
   choose a song. Not included here.
+- The maps in planets/ are by Solar System Scope (INOVE), https://www.solarsystemscope.com/textures/, based on images and heights
+  from NASA: CC BY 4.0. Compressed; the ring of Saturn is made narrower.
 - The MRI scans of Scans: each one keeps the licence of its source, CC0 1.0 or CC BY 4.0. scans/picked.json and
   https://github.com/Gitguy268/midair-scans name the source, makers and licence of each. Under CC BY 4.0, shrunk and
   turned upright: AMOS by Yuanfeng Ji and others, https://zenodo.org/records/7155725, and SPIDER by Jasper van der Graaf
@@ -100,6 +102,8 @@ Ideas, no code:
   Mondal (MIT).
 - The first guess of the beats of a song: "Beat Tracking by Dynamic Programming" by Daniel P. W. Ellis (2007).
 - Following points through video, as TAPIR and TAPNext do: https://github.com/google-deepmind/tapnet (Apache-2.0).
+- Bits that share their speed through a grid (FLIP): "Animating Sand as a Fluid" by Yongning Zhu and Robert Bridson (2005).
+- Spreading points evenly with the R3 sequence, by Martin Roberts (2018).
 - The One Euro filter by Géry Casiez, Nicolas Roussel and Daniel Vogel (CHI 2012).
 
 3d-pong licence:

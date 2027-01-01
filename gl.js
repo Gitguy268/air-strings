@@ -72,6 +72,27 @@
       }
     }
 
+    // A program of its own vertices, such as drops. `feedback` names what it writes back to a buffer. Returns { id, at(name → place) }.
+    function link(vertex, fragment, feedback) {
+      const id = gl.createProgram();
+      for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+        const made = gl.createShader(type);
+        gl.shaderSource(made, code);
+        gl.compileShader(made);
+        if (!gl.getShaderParameter(made, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(made));
+        gl.attachShader(id, made);
+      }
+      if (feedback) gl.transformFeedbackVaryings(id, feedback, gl.INTERLEAVED_ATTRIBS);
+      gl.linkProgram(id);
+      if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(id));
+      const at = {};
+      for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) {
+        const { name } = gl.getActiveUniform(id, i);
+        at[name.replace('[0]', '')] = gl.getUniformLocation(id, name);
+      }
+      return { id, at };
+    }
+
     // `float` keeps values above 1 and small differences, for light that builds up. Only where `floats` is true.
     function texture({ width = 0, height = 0, depth = 0, mips = false, near = false, float = false } = {}) {
       const kind = depth ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D;
@@ -170,7 +191,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
     }
 
-    return { gl, canvas, floats, program, texture, block, drop, fill, fillBytes, run, read, wipe };
+    return { gl, canvas, floats, program, link, texture, block, drop, fill, fillBytes, run, read, wipe };
   }
 
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

@@ -18,7 +18,7 @@ AirModes.rain = (kit) => {
   };
 
   const gpu = createGL();
-  const { gl } = gpu;
+  const { gl, link } = gpu;
   const depth = gpu.texture();
   gpu.fillBytes(depth, { width: 1, height: 1, data: new Uint8Array(1) });
 
@@ -146,26 +146,6 @@ AirModes.rain = (kit) => {
       float d = length(vec2(at.x, max(0., abs(at.y) - shape)));
       result = colour * smoothstep(1., .35, d);
     }`);
-
-  function link(vertex, fragment, feedback) {
-    const id = gl.createProgram();
-    for (const [type, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
-      const made = gl.createShader(type);
-      gl.shaderSource(made, code);
-      gl.compileShader(made);
-      if (!gl.getShaderParameter(made, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(made));
-      gl.attachShader(id, made);
-    }
-    if (feedback) gl.transformFeedbackVaryings(id, feedback, gl.INTERLEAVED_ATTRIBS);
-    gl.linkProgram(id);
-    if (!gl.getProgramParameter(id, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(id));
-    const at = {};
-    for (let i = 0; i < gl.getProgramParameter(id, gl.ACTIVE_UNIFORMS); i++) {
-      const { name } = gl.getActiveUniform(id, i);
-      at[name.replace('[0]', '')] = gl.getUniformLocation(id, name);
-    }
-    return { id, at };
-  }
 
   const buffers = [0, 1].map(() => {
     const buffer = gl.createBuffer();

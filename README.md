@@ -2,7 +2,7 @@
 
 # Midair
 
-Pull strings out of the air and play them in front of your webcam. Drum in the air, or shape a pot that plays its own form. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
+Pull strings out of the air and play them in front of your webcam. Drum in the air, or shape a pot that plays its own form. Throw planets into each other. Cut through real MRI scans with a flat hand. Hold time between two fingers. Or let it rain in your room, vanish behind a window, build a tree out of letters, or play table tennis.
 
 [Play](https://gitguy268.github.io/midair/) | [How to play](#how-to-play) | [Other modes](#other-modes) | [Sounds and looks](#sounds-and-looks) | [Chords, loops and a band](#chords-loops-and-a-band) | [Play together](#play-together) | [Your own song](#your-own-song) | [Run it locally](#run-it-locally) | [How it works](#how-it-works) | [Limits](#limits)
 
@@ -60,6 +60,14 @@ Hi-hat, snare, bass drum, two toms and a crash cymbal hang in the air. Hold your
 A lump of clay turns on a wheel. Press it from the side with your hand and it gets thinner and taller. Go in from above to open it, then move outwards to make it wider. A hand on the side that moves up pulls the clay along. Pinch beside the pot to paint a ring of glaze.
 
 With a mouse or a finger you drag in the same way, and Paint switches between shaping and painting. The wheel reads the pot from the bottom up and plays it: wide is low and narrow is high. "Save for 3D printing" gives a closed STL file in millimetres, with a wall of at least 4.5 mm.
+
+### Planets
+
+![Mars hits Earth, both tear apart, Uranus hits Saturn, and the molten world that is left](docs/planets.webp)
+
+The eight planets go round the Sun in the air before you. Pinch one and move it, or take one in each hand. Let go gently and it goes round the Sun from there; throw it and it follows its own path. Planets that touch crash, and the camera moves in. You can turn the view while it happens, with a pinch, the mouse, a finger or the arrow keys. "Let two crash" picks two for you, Undo takes a crash back and Clear brings all planets back.
+
+The crash is worked out while you watch, so no two are the same. Both planets are made of 140,000 bits (45,000 on a phone) with gravity, pressure and heat. The maps tear along with the ground, the rock below glows, and what is left keeps the mass of both and cools down. Sizes and distances are squeezed, all planets are equally dense, and the heat is made to look good rather than to be exact.
 
 ### Scans
 
@@ -237,9 +245,10 @@ Pushes to `main` are published to GitHub Pages by `.github/workflows/pages.yml`.
 | `sounds.js` | The list of instruments and which recording plays a note |
 | `app.js` | Camera, sound, looks, drawing, mouse, touch and recording. Loads a mode when you pick it |
 | `modes/` | One file for each other mode |
+| `orbits.js`, `crash.js`, `planets/` | How planets move and what is left after a crash, covered by the tests; the crash itself, on the graphics chip; the maps |
 | `sticks.js`, `clay.js` | When a stick hits a drum; what clay does under your hands, and the file for a 3D printer. No page needed, so the tests cover them |
 | `gestures.js`, `strokes.js` | Claps, hearts, circles and beats; turning a shaky line into a window |
-| `gl.js` | The graphics layer for Panes, Vanish, Scans and Rain |
+| `gl.js` | The graphics layer for Panes, Vanish, Planets, Scans and Rain |
 | `nifti.js`, `knife.js` | Reads MRI scans in a worker; turns a flat hand into a cut |
 | `depth.js`, `fire.js` | Sees how far away things are; the fire of DOOM. Both for Rain |
 | `hands.js` | Draws the styles of hands |
@@ -320,6 +329,8 @@ The modes that are new in 5.0, on the same M4 with a 30 fps camera clip and hand
 Six picked scans opened in 0.3 to 0.7 seconds from the live site. One scan of 6 MB from OpenNeuro took 1.4 and 6.3 seconds on two tries, and "Surprise me" can take longer. Naming the parts of a head took 1.7 and 3.4 seconds. Rain looks again how far away everything is about 20 times per second.
 
 Time and the styles of hands, new in 6.0, were measured with scripted hands that keep opening and closing. All ten videos ran at 60 pictures per second at 1280 x 720, each with a style of its own. On a phone-sized page with the CPU slowed down four times, the four heaviest styles (exoskeleton, X-ray, neon and fire) ran at 60 too. Drums and Pottery ran at 60 at 1280 x 720 with hand tracking on, also with the CPU slowed down four times.
+
+Planets ran at 60 pictures per second on the M4 through a whole crash of Jupiter and Saturn: at 1280 x 720 on a sharp screen in Chromium and WebKit, and on a phone-sized page. That was without hand tracking; with a camera and scripted hands at 1280 x 720 it was 60 too. In a check of the numbers behind it, two planets pulled on each other within 6% of Newton's law, a planet left alone kept its size within 3%, and about 2% of Earth and Mars flew away for good.
 
 The printed racket in made pictures of a swing (`tests/markers.test.js`):
 
@@ -441,6 +452,7 @@ Add `?fps` to the address to see the numbers on your own device.
 - Chords, loops, the band and MIDI were tested with the keyboard in a browser and with a made-up MIDI program, not yet with real hands, on a phone or with a real music program. A pull of a string bends all notes of a chord, and in MIDI also the notes that still sound.
 - Playing together was tested with two pages on one Mac (Brave and the engine of Safari), not yet between a phone and a computer. Reading the code was tested with a made-up blurred picture of it. Two bands or two loops at once do not keep the same time.
 - Drums and Pottery were tested with scripted hands, a mouse and touch. Pottery has not been tried with real hands yet. In a recording of one person who hit the air on 16 tones, Drums heard 15 of them and 3 hits too many. In a quick stroke the picture blurs and the hand is gone for a moment, so a hit can come late or not at all. To be on time, Drums works out when your stick will arrive. On 57 quick strokes in the recordings above, where nobody was drumming, that made it 26 ms late on the newer Mac recording and 38 ms on the newer iPhone one, against 56 and 177 ms without it.
+- Planets was tested with a mouse and scripted hands, not yet with real hands or on a real phone. Planets that are in the way get hit too, also while you hold another.
 - Songs without a clear beat, or with a tempo that changes a lot, are cut in less logical places.
 - Tracking needs reasonable light and your whole hand in view.
 - There is still a short delay between your finger and the sound. Most of it comes from the camera.

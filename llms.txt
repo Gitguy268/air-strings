@@ -1,6 +1,6 @@
 # Midair
 
-> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Nine more modes: Drums, Pottery, Scans, Rain, Time, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
+> Play with your hands in the air, in the browser. Pinch and pull in front of the webcam to make a string, then flick a fingertip through it to play. Ten more modes: Drums, Pottery, Planets, Scans, Rain, Time, Panes, Vanish, Tree and Table tennis. Called Air strings until version 5. Plain HTML and JavaScript, no build step. MIT licence.
 
 - Hand tracking: MediaPipe Hand Landmarker, 21 points per hand, in the browser. Video is not uploaded.
 - Sound: Karplus-Strong synthesis through the Web Audio API, plus 13 instruments recorded for the Versilian Community Sample Library (CC0).
@@ -16,6 +16,7 @@
 - Controls: one pinch takes, pulls, draws, moves and presses buttons in every mode. Undo, a practice round, and optional gesture shortcuts.
 - Drums (#drums): six drums and cymbals in the air, a stick in each hand. sticks.js predicts the hit, because a camera is late.
 - Pottery (#pottery): clay on a turning wheel, shaped with hands, mouse or touch. The form plays as music and saves as a closed STL.
+- Planets (#planets): hold and throw the planets of the solar system. Where two touch, crash.js simulates it on the graphics chip (FLIP, 140,000 particles, gravity, pressure, heat).
 - Scans (#scans): MRI scans of people and animals. A flat hand cuts them open, a pinch turns them. 45 picked scans, and search over 1,191 open datasets of OpenNeuro. Not for diagnosis.
 - Rain (#rain): rain, snow or sparks that land on you and your furniture, or the fire of DOOM that burns on them. Depth Anything V2 Small finds what is near.
 - Time (#time): the gap between thumb and index finger is the moment of a video, so a pinch runs time back. Ten public domain or CC BY videos.
